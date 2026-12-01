@@ -10,6 +10,7 @@ import { siteFromHost } from "./host.js";
 import { type LookupResult, lookupFile, statFile } from "./lookup.js";
 import { parseRange } from "./range.js";
 import { cacheControlFor, readSiteConfig, type SiteConfig } from "./site-config.js";
+import { applyHeaderRules, matchRedirect, readSiteRules, type SiteRules } from "./site-rules.js";
 
 export interface ServeOptions {
   files: FilesApi;
@@ -113,6 +114,11 @@ export function createApp(options: ServeOptions): Hono {
     ttlMs: options.cacheTtlMs ?? 60_000,
     max: options.cacheMax ?? 10_000,
   });
+  // `_headers` and `_redirects`, cached as the config is: a re-publish takes effect within its TTL.
+  const siteRules = new TtlCache<SiteRules>({
+    ttlMs: options.cacheTtlMs ?? 60_000,
+    max: options.cacheMax ?? 10_000,
+  });
   // A pre-compressed file beside a served one ("" when there is none), cached as resolutions are.
   const encoded = new TtlCache<FileEntryStats | "">({
     ttlMs: options.cacheTtlMs ?? 60_000,
@@ -135,6 +141,14 @@ export function createApp(options: ServeOptions): Hono {
     const config = await readSiteConfig(files, site);
     configs.set(site, config);
     return config;
+  }
+
+  async function rulesFor(site: string): Promise<SiteRules> {
+    const hit = siteRules.get(site);
+    if (hit != null) return hit;
+    const rules = await readSiteRules(files, site);
+    siteRules.set(site, rules);
+    return rules;
   }
 
   async function resolve(site: string, path: string): Promise<LookupResult> {
@@ -176,15 +190,29 @@ export function createApp(options: ServeOptions): Hono {
   // biome-ignore lint/suspicious/noExplicitAny: Hono's context type is not exported in a usable form here
   async function serve(c: any, site: string, config: SiteConfig): Promise<Response> {
     const url = new URL(c.req.url);
-    const found = await resolve(site, url.pathname);
+    const rules = await rulesFor(site);
+    const headOnly = c.req.method === "HEAD";
+
+    // `_redirects` first, before any file: a rule the site wrote for a path is meant, even where
+    // a file exists (Cloudflare's order; Netlify would need `!` for that).
+    const redirect = matchRedirect(rules.redirects, url.pathname, url.search);
+    if (redirect != null && redirect.status !== 200) {
+      return new Response(null, {
+        status: redirect.status,
+        headers: { Location: redirect.location, "Cache-Control": config.cacheControl },
+      });
+    }
+    // A 200 rewrite serves another path of the site, as if it had been asked for.
+    const servedPath = redirect != null ? new URL(redirect.location, url).pathname : url.pathname;
+    const found = await resolve(site, servedPath);
 
     if (found.found) {
       // The redirect that must not be skipped: serving a directory index at
       // the un-slashed URL breaks every relative link inside the document.
-      if (found.kind === "directory-index" && !url.pathname.endsWith("/")) {
+      if (found.kind === "directory-index" && !servedPath.endsWith("/") && redirect == null) {
         return c.redirect(`${url.pathname}/${url.search}`, 301);
       }
-      return respond(c, site, found.storagePath, found.stats, config, c.req.method === "HEAD");
+      return respond(c, site, found.storagePath, found.stats, config, rules, headOnly);
     }
 
     // Not found. SPA first -- a client-side router needs the document, with 200.
@@ -192,14 +220,14 @@ export function createApp(options: ServeOptions): Hono {
       const shell = `/${site}/index.html`;
       const stats = await statFile(files, shell);
       if (stats != null) {
-        return respond(c, site, shell, stats, config, c.req.method === "HEAD");
+        return respond(c, site, shell, stats, config, rules, headOnly);
       }
     }
 
     const custom = `/${site}${config.notFound}`;
     const customStats = await statFile(files, custom);
     if (customStats != null) {
-      return respond(c, site, custom, customStats, config, c.req.method === "HEAD", 404);
+      return respond(c, site, custom, customStats, config, rules, headOnly, 404);
     }
     return c.text("not found", 404, { "Cache-Control": config.cacheControl });
   }
@@ -211,9 +239,18 @@ export function createApp(options: ServeOptions): Hono {
     storagePath: string,
     fileStats: FileEntryStats,
     config: SiteConfig,
+    rules: SiteRules,
     headOnly: boolean,
     status = 200,
   ): Promise<Response> {
+    // `_headers` applies to what a file answers with 200, 206 or 304, matched on the request's
+    // URL (not the file's path): it never touches a 404 page, a 416 or a redirect.
+    const url = new URL(c.req.url);
+    const withRules = (res: Response): Response => {
+      if (rules.headers.length > 0 && status === 200)
+        applyHeaderRules(res.headers, rules.headers, site, url.pathname);
+      return res;
+    };
     const headers: Record<string, string> = {
       "Content-Type": contentTypeFor(storagePath),
       "Cache-Control": cacheControlFor(config, storagePath.slice(site.length + 1)),
@@ -266,7 +303,7 @@ export function createApp(options: ServeOptions): Hono {
     if (notModified) {
       // A 304 carries validators but never Content-Length or a body.
       const { "Content-Length": _dropped, ...revalidation } = headers;
-      return new Response(null, { status: 304, headers: revalidation });
+      return withRules(new Response(null, { status: 304, headers: revalidation }));
     }
 
     // Ranges are only meaningful when the size is known.
@@ -285,16 +322,18 @@ export function createApp(options: ServeOptions): Hono {
           "Content-Length": String(length),
           "Content-Range": `bytes ${range.start}-${range.end}/${stats.size}`,
         };
-        if (headOnly) return new Response(null, { status: 206, headers: partial });
-        return new Response(toStream(files.read(storagePath, { start: range.start, length })), {
-          status: 206,
-          headers: partial,
-        });
+        if (headOnly) return withRules(new Response(null, { status: 206, headers: partial }));
+        return withRules(
+          new Response(toStream(files.read(storagePath, { start: range.start, length })), {
+            status: 206,
+            headers: partial,
+          }),
+        );
       }
     }
 
-    if (headOnly) return new Response(null, { status, headers });
-    return new Response(toStream(files.read(bodyPath)), { status, headers });
+    if (headOnly) return withRules(new Response(null, { status, headers }));
+    return withRules(new Response(toStream(files.read(bodyPath)), { status, headers }));
   }
 
   return app;

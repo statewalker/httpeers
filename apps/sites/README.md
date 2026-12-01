@@ -19,6 +19,7 @@ Private: deployed as a container image, never published.
 | `src/serve.ts` | the Hono app: status, headers, body |
 | `src/range.ts`, `src/cache.ts`, `src/content-type.ts` | byte ranges, the resolution cache, media types |
 | `src/site-config.ts` | per-site options from `.site/config.json` |
+| `src/site-rules.ts` | per-site `_headers` and `_redirects`: parsing and matching (pure), reading |
 | `src/store.ts` | the only module that knows the storage backend (`s3`, `node`, `mem`) |
 | `Dockerfile` | the image (build context: the repository root) |
 
@@ -116,6 +117,58 @@ by default). Browsers may keep a preflight answer for up to 10 minutes. A malfor
 (`sites: <site> has a malformed .site/config.json, ignoring it: …`), so a typo
 does not take a site offline.
 
+### `_headers` and `_redirects`
+
+A site sets its own response headers and redirects with two files at its root, in the format
+Cloudflare (Workers static assets, Pages) and Netlify read, so a build that emits them works on
+either host unchanged. Both are read and cached like `.site/config.json` (a re-publish takes effect
+within the config TTL), neither is ever served, and a site without them behaves as before.
+
+```
+# _headers
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
+/docs/*
+  X-Robots-Tag: noindex
+  ! Cache-Control
+https://abc.httpeers.net/embed/*
+  Content-Security-Policy: frame-ancestors https://example.com
+```
+
+- **Patterns.** A line at column 0 is a path, or an absolute URL that also matches the host (its
+  scheme is not compared: TLS ends at Caddy). `*` is a splat (any characters, `/` included),
+  `:name` one path segment; `:splat` and `:name` can be used in values.
+- **Rules.** Every matching rule applies, in file order. A header set twice is joined with `, `.
+  `! Name` removes a header, the host's own `Cache-Control` included. CORS headers come from
+  `.site/config.json` and are added after the file's.
+- **What it applies to.** Responses served from a file with 200, 206 and 304, matched on the
+  request's URL. Not 404 pages, redirects or errors. `Content-Length`, `Content-Encoding`,
+  `Content-Range` and `ETag` describe the body the host sends, so the file can neither set nor
+  remove them.
+- **Limits, as on Cloudflare.** At most 100 rules and 2,000 characters a line. A file over them,
+  or with a line that is neither a pattern, `Name: value` nor `! Name`, is ignored as a whole,
+  with a warning (`sites: <site> has a malformed _headers, ignoring it: …`).
+
+```
+# _redirects
+/old            /new-page          301
+/guide/*        /docs/:splat       301
+/blog/:y/:slug  /posts/:slug?y=:y  302
+/app/*          /app/index.html    200
+```
+
+- **`from to [status]`.** `from` is a site path (`*` and `:name` as above; domain-level redirects
+  are Caddy's), `to` a path or an `http(s)` URL with the placeholders filled in. The status is
+  301, 302, 303, 307 or 308, or 200 for a rewrite: the target path is served at the asked URL.
+  **The default is 302**, as on Cloudflare; Netlify's is 301, so a build should always write it.
+- **The first matching rule wins**, and rules apply **before files**: a redirect for a path that
+  also exists as a file is followed (Cloudflare's order; Netlify's `301!` "force" is accepted and
+  means the same). The request's query string is kept when `to` has none of its own.
+- **Limits, as on Cloudflare.** 2,000 static and 100 dynamic rules, 1,000 characters a line: over
+  them, the file is ignored with a warning. A line that cannot apply (no target, an unknown status,
+  a 200 to another host, an absolute `from`) is dropped on its own, with a warning.
+
 ## What will surprise you
 
 - **`/foo` with only `/foo/index.html` returns 301 to `/foo/`.** Serving the
@@ -140,6 +193,7 @@ does not take a site offline.
 | `pnpm --filter @statewalker/httpeers-sites dev` | run from source with `tsx` |
 | `pnpm --filter @statewalker/httpeers-sites build` / `start` | compile to `dist/`, run `dist/main.js` |
 | `pnpm --filter @statewalker/httpeers-sites test` | the tests |
+| `pnpm --filter @statewalker/httpeers-sites test:browser` | `_headers` in Chromium: a page cross-origin isolated on its first load (nightly) |
 | `docker build -f apps/sites/Dockerfile .` | the image, from the repository root |
 
 ### Configuration

@@ -203,7 +203,8 @@ Optional per-site settings go in `.site/config.json` inside the prefix:
 { "spa": true, "notFound": "/404.html", "cacheControl": "public, no-cache" }
 ```
 
-That directory is never served.
+That directory is never served. Response headers and redirects go in `_headers` and
+`_redirects` at the prefix's root, in Cloudflare's format (`apps/sites/README.md`).
 
 ### 5. After any change to the Caddyfile
 
