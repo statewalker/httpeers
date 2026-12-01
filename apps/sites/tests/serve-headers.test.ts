@@ -63,12 +63,14 @@ describe("_headers on the wire", () => {
   });
 
   it("applies to 304 and 206 answers alike", async () => {
-    const first = await app(files).request("/app.js", H());
+    // One app: each in-memory store dates its files when it is made, and so its ETags.
+    const site = app(files);
+    const first = await site.request("/app.js", H());
     const etag = first.headers.get("etag") as string;
-    const notModified = await app(files).request("/app.js", H({ "If-None-Match": etag }));
+    const notModified = await site.request("/app.js", H({ "If-None-Match": etag }));
     expect(notModified.status).toBe(304);
     expect(notModified.headers.get("x-note")).toBe("one, two");
-    const partial = await app(files).request("/app.js", H({ Range: "bytes=0-0" }));
+    const partial = await site.request("/app.js", H({ Range: "bytes=0-0" }));
     expect(partial.status).toBe(206);
     expect(partial.headers.get("x-note")).toBe("one, two");
   });
