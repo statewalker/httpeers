@@ -17,6 +17,10 @@ single `httpeers_edge` network, fronted by Caddy, plus a STUN server on its own 
 | `rustfs` | `rustfs/rustfs` | S3-compatible storage. One first-level prefix per site. |
 | `stun` | `coturn/coturn` (pinned) | STUN only, at `stun:stun.httpeers.net:3478`. Publishes `3478/udp` and `3478/tcp` itself: Caddy cannot proxy UDP. No TURN, no relaying, no credentials. See [The STUN server](#the-stun-server). |
 
+**The visitor statistics run as a stack of their own** too: Umami and PostgreSQL in `deploy/umami/`,
+compose project `httpeers-stats`, its `umami` service on `httpeers_edge` so Caddy routes
+`stats.statewalker.com` to it. It is deployed by hand; see `umami/README.md`.
+
 **A second, separate stack runs on the same host**: the LLM appliance (hub, LiteLLM, Postgres,
 Traefik) in `/opt/httpeers-llm`, compose project `httpeers-llm`, on its own network and with no
 public port. Caddy does not route to it. It is deployed by `.github/workflows/llm-appliance.yml`.
@@ -35,6 +39,7 @@ image cannot solve the DNS-01 challenge below).
 | `ingress/Dockerfile` | Caddy with the Gandi DNS module (`ghcr.io/statewalker/httpeers-ingress`) |
 | `.env.example` | `ACME_EMAIL`, `GANDI_BEARER_TOKEN`, `RELAY_ANNOUNCE_ADDRS`, `RELAY_KEY`, `S3_*`, `SITES_CACHE_TTL_MS` |
 | `llm-appliance/` | the separate LLM appliance stack |
+| `umami/` | the visitor statistics stack (Umami, PostgreSQL, daily dumps) at `stats.statewalker.com` |
 
 Images are built by `.github/workflows/relay.yml`, `sites.yml` and `ingress.yml` on a push to
 `main` that touches them. The relay and sites workflows then deploy over SSH (`docker compose pull`
@@ -100,6 +105,7 @@ deployed (they use HTTP-01, which cannot succeed until the name reaches this ser
 | `httpeers.org`, `www.httpeers.org` | `httpeers.org`, Gandi LiveDNS (`@` and `www`) |
 | `vcs.statewalker.org` | `statewalker.org`, Gandi LiveDNS (`vcs`) |
 | `vcs.statewalker.com` | `statewalker.com`, Cloudflare (`vcs`, **DNS only**: proxied, HTTP-01 would not reach Caddy) |
+| `stats.statewalker.com` | `statewalker.com`, Cloudflare (`stats`, **DNS only**; the Umami stack, `umami/README.md`) |
 
 Gandi's default zone carries `www CNAME webredir.vip.gandi.net.` (Gandi's own forwarding): replace
 it, or `www` keeps landing on Gandi.

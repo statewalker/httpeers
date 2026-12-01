@@ -198,6 +198,15 @@ vcs.statewalker.org {
 	redir https://vcs.statewalker.com{uri} permanent
 }
 
+# stats.statewalker.com: Umami, the project sites' visitor statistics (deploy/umami/, its own
+# compose project on the edge network). It serves the tracker script (/script.js) that every site
+# loads and takes the events (/api/send), so a site's `_headers` CSP names this host in
+# `script-src` and `connect-src`. Exact name, HTTP-01 as vcs.statewalker.com: DNS at Cloudflare,
+# DNS only (grey cloud), and the record must exist before this block is deployed.
+stats.statewalker.com {
+	reverse_proxy umami:3000
+}
+
 *.httpeers.net {
 	import acme
 
