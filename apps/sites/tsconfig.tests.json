@@ -6,5 +6,5 @@
     "rootDir": ".",
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts"]
+  "include": ["src/**/*.ts", "tests/**/*.ts", "tests-browser/**/*.ts", "vitest.browser.config.ts"]
 }

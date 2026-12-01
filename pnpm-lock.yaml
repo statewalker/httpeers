@@ -665,6 +665,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.4
+      playwright:
+        specifier: 'catalog:'
+        version: 1.63.0
       tsx:
         specifier: 'catalog:'
         version: 4.23.15

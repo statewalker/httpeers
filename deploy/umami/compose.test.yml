@@ -1,0 +1,6 @@
+# The smoke test's overlay (smoke-test.sh): Umami on 127.0.0.1 only, so the test can ask it
+# without Caddy. Never used on the server.
+services:
+  umami:
+    ports:
+      - "127.0.0.1:${SMOKE_PORT:-3901}:3000"
