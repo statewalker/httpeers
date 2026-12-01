@@ -284,7 +284,10 @@ export function matchRedirect(
     if (compiled == null) continue;
     const bound = matchPattern(compiled, "", path);
     if (bound == null) continue;
-    const target = substitute(rule.to, bound);
+    // A path target stays on this site: a splat taken from `/old//evil.com` (the URL parser keeps
+    // `//` and reads `\` as `/`) would otherwise make `//evil.com`, a redirect to any host.
+    const filled = substitute(rule.to, bound);
+    const target = rule.to.startsWith("/") ? filled.replace(/^[/\\]+/, "/") : filled;
     const location = rule.status !== 200 && !target.includes("?") ? `${target}${search}` : target;
     return { status: rule.status, location };
   }

@@ -142,4 +142,28 @@ describe("matchRedirect", () => {
     if ("error" in parsed) throw new Error(parsed.error);
     expect(matchRedirect(parsed.rules, "/a/b", "")).toEqual({ status: 301, location: "/one" });
   });
+
+  it("never turns a path target into another host through the splat", () => {
+    const parsed = parseRedirectsFile("/old/* /:splat 301");
+    if ("error" in parsed) throw new Error(parsed.error);
+    // `new URL(...).pathname` keeps `//` and turns `\` into `/`: both reach the rule as `//`.
+    expect(new URL("http://a.net/old/\\evil.com").pathname).toBe("/old//evil.com");
+    for (const path of [
+      "/old//evil.com",
+      "/old///evil.com",
+      "/old/\\evil.com",
+      "/old/\\/evil.com",
+    ]) {
+      expect(matchRedirect(parsed.rules, path, "")).toEqual({ status: 301, location: "/evil.com" });
+    }
+  });
+
+  it("keeps an absolute target as the site wrote it", () => {
+    const parsed = parseRedirectsFile("/out/* https://example.com/:splat 302");
+    if ("error" in parsed) throw new Error(parsed.error);
+    expect(matchRedirect(parsed.rules, "/out/x", "")).toEqual({
+      status: 302,
+      location: "https://example.com/x",
+    });
+  });
 });
