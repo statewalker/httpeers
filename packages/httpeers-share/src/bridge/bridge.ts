@@ -180,6 +180,7 @@ export function createBridge(init: BridgeInit): BridgeHandler {
     if (response.headers.has(BRIDGE_REDIRECT_STATUS_HEADER) && location != null) {
       headers.set(BRIDGE_REDIRECT_LOCATION_HEADER, withinService(location, target));
       if (origin != null) grantTo(headers, origin);
+      headers.delete("content-length");
       return new Response(null, { status: 200, headers });
     }
 
@@ -221,6 +222,8 @@ function restatingRedirects(fetchImpl: typeof fetch): typeof fetch {
     }
     // The redirect's body is never read.
     response.body?.cancel().catch(() => {});
+    // The restated 200 has no body: the redirect's length would leave the page waiting.
+    headers.delete("content-length");
     headers.delete("location");
     headers.set(BRIDGE_REDIRECT_STATUS_HEADER, String(response.status));
     headers.set(BRIDGE_REDIRECT_LOCATION_HEADER, location);

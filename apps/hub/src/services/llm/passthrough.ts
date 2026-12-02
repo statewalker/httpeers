@@ -109,6 +109,8 @@ function carryingRedirects(fetchImpl: typeof fetch): typeof fetch {
       });
     }
     response.body?.cancel().catch(() => {});
+    // The carried redirect has no body: its length would leave the client waiting.
+    headers.delete("content-length");
     headers.set(REDIRECT_STATUS, String(response.status));
     return new Response(null, { status: 200, headers });
   };
@@ -120,6 +122,7 @@ function restoreRedirect(response: Response): Response {
   if (status == null) return response;
   const headers = new Headers(response.headers);
   headers.delete(REDIRECT_STATUS);
+  headers.delete("content-length");
   return new Response(null, { status: Number(status), headers });
 }
 

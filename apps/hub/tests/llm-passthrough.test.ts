@@ -105,6 +105,17 @@ beforeAll(async () => {
       return;
     }
 
+    // A redirect with a body and its length, as Express's `res.redirect` sends it.
+    if (url === `/peers/${HUB_PEER_ID}/llm/redirect-with-body`) {
+      const body = "Found. Redirecting to /ui/";
+      res.writeHead(302, {
+        location: `${upstream}/peers/${HUB_PEER_ID}/llm/ui/`,
+        "content-length": String(Buffer.byteLength(body)),
+      });
+      res.end(body);
+      return;
+    }
+
     // The dashboard's login: a redirect that sets its `token` cookie.
     if (url === `/peers/${HUB_PEER_ID}/llm/login-cookie`) {
       res.writeHead(303, {
@@ -270,6 +281,18 @@ describe("createPassthrough", () => {
     );
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(`/peers/${HUB_PEER_ID}/llm/ui/?login=success`);
+  });
+
+  it("rule 3: a redirect with a body comes back without the body's length", async () => {
+    // The restored redirect has no body: a kept Content-Length would leave the client waiting.
+    const passthrough = createPassthrough({ upstream });
+    const response = await passthrough(
+      new Request("http://mesh.local/llm/redirect-with-body", { redirect: "manual" }),
+      HUB_PEER_ID,
+    );
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(`/peers/${HUB_PEER_ID}/llm/ui/`);
+    expect(response.headers.get("content-length")).toBeNull();
   });
 
   it("rule 3: leaves a Location at an unrelated origin untouched", async () => {

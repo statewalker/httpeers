@@ -176,6 +176,35 @@ describe("02 — a Service's redirect", () => {
   });
 });
 
+describe("02 — a Service's redirect with a body", () => {
+  it("is restated without the body's length, so the page's request completes", async () => {
+    // Express's `res.redirect`: a 302 with a short body and its Content-Length. The restated
+    // 200 has no body, so a kept length would leave the page waiting for bytes that never come.
+    const fetchImpl = (async () =>
+      new Response("Found. Redirecting to /home", {
+        status: 302,
+        headers: { location: "/home", "content-length": "27" },
+      })) as typeof fetch;
+    const own = await listenLoopback(
+      createBridge({ token: TOKEN, allowedOrigins: [PEERSHARE], fetchImpl }),
+    );
+    try {
+      const res = await fetch(`${own.origin}/login`, {
+        headers: {
+          origin: PEERSHARE,
+          [BRIDGE_TARGET_HEADER]: "http://127.0.0.1:9/",
+          [BRIDGE_TOKEN_HEADER]: TOKEN,
+        },
+        signal: AbortSignal.timeout(3_000),
+      });
+      expect(res.headers.get(BRIDGE_REDIRECT_STATUS_HEADER)).toBe("302");
+      expect(await res.text()).toBe("");
+    } finally {
+      await own.close();
+    }
+  });
+});
+
 function exposed(res: Response): string[] {
   return (res.headers.get("access-control-expose-headers") ?? "")
     .split(",")
