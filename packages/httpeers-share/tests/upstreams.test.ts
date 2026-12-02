@@ -182,3 +182,15 @@ function within<T>(ms: number, p: T | Promise<T>): Promise<T> {
     ),
   ]);
 }
+
+describe("01 — the dead origin of these tests", () => {
+  it("is a port no test server can be given: below the range the OS hands out", async () => {
+    // A port held and closed goes to the next server that asks for port 0; one started
+    // meanwhile would answer for the "dead" origin (a run of 'what is down' saw a live
+    // Service there). Servers asking for port 0 get ports from 1024 up.
+    const dead = new URL(await deadOrigin());
+    expect(Number(dead.port)).toBeGreaterThan(0);
+    expect(Number(dead.port)).toBeLessThan(1024);
+    await expect(fetch(dead, { signal: AbortSignal.timeout(2_000) })).rejects.toThrow();
+  });
+});
