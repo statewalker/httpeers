@@ -1,5 +1,13 @@
 # @statewalker/httpeers-bridge
 
+## 0.5.0
+
+### Minor Changes
+
+- Release of the changes since the last published version:
+  
+  - @statewalker/webrun-rpc ^0.15.1 -> ^0.17.0
+
 ## 0.4.0
 
 ### Minor Changes
