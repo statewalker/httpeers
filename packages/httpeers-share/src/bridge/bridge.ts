@@ -147,10 +147,14 @@ export function createBridge(init: BridgeInit): BridgeHandler {
     // The same re-issuing the page itself does (rung 01): hop-by-hop headers
     // dropped, body streamed, redirects reported. The Bridge's own headers
     // are consumed by this hop.
+    // Cookies are forwarded both ways: the jars below, or the page's report
+    // of them (BRIDGE_SET_COOKIE_HEADER), need the Service's `Set-Cookie`,
+    // and a jar's cookies go out on the request.
     const upstream = urlUpstream({
       base: target,
       stripRequestHeaders: [BRIDGE_TARGET_HEADER, BRIDGE_TOKEN_HEADER, BRIDGE_GUEST_HEADER],
-      ...(init.fetchImpl != null ? { fetchImpl: init.fetchImpl } : {}),
+      forwardCookies: true,
+      fetchImpl: restatingRedirects(init.fetchImpl ?? globalThis.fetch),
     });
     const response = await upstream(request);
 
@@ -172,10 +176,8 @@ export function createBridge(init: BridgeInit): BridgeHandler {
       if (cookies.length > 0) headers.set(BRIDGE_COOKIES_KEPT_HEADER, "kept");
     }
 
-    const location = response.headers.get("location");
-    if (response.status >= 300 && response.status < 400 && location != null) {
-      headers.delete("location");
-      headers.set(BRIDGE_REDIRECT_STATUS_HEADER, String(response.status));
+    const location = response.headers.get(BRIDGE_REDIRECT_LOCATION_HEADER);
+    if (response.headers.has(BRIDGE_REDIRECT_STATUS_HEADER) && location != null) {
       headers.set(BRIDGE_REDIRECT_LOCATION_HEADER, withinService(location, target));
       if (origin != null) grantTo(headers, origin);
       return new Response(null, { status: 200, headers });
@@ -185,6 +187,45 @@ export function createBridge(init: BridgeInit): BridgeHandler {
     return new Response(response.body, { status: response.status, headers });
   };
   return Object.assign(handler, { sockets: socketGate(init, resolveHost) });
+}
+
+/**
+ * The Service's fetch, with every 3xx that names a `Location` restated as a
+ * 200 carrying BRIDGE_REDIRECT_STATUS_HEADER and BRIDGE_REDIRECT_LOCATION_HEADER
+ * (its other headers, `Set-Cookie` included, kept). `urlUpstream` reports a
+ * real 3xx as `502 upstream-redirect` (webrun-http-proxy 0.4), while the Bridge
+ * relays the Service's redirects to the page; the page restates them for the
+ * Guest. A Service's own copy of those two headers is dropped.
+ */
+function restatingRedirects(fetchImpl: typeof fetch): typeof fetch {
+  return async (input, init) => {
+    const response = await fetchImpl(input, init);
+    const location = response.headers.get("location");
+    const redirect = response.status >= 300 && response.status < 400 && location != null;
+    if (
+      !redirect &&
+      !response.headers.has(BRIDGE_REDIRECT_STATUS_HEADER) &&
+      !response.headers.has(BRIDGE_REDIRECT_LOCATION_HEADER)
+    ) {
+      return response;
+    }
+    const headers = new Headers(response.headers);
+    headers.delete(BRIDGE_REDIRECT_STATUS_HEADER);
+    headers.delete(BRIDGE_REDIRECT_LOCATION_HEADER);
+    if (!redirect) {
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
+    }
+    // The redirect's body is never read.
+    response.body?.cancel().catch(() => {});
+    headers.delete("location");
+    headers.set(BRIDGE_REDIRECT_STATUS_HEADER, String(response.status));
+    headers.set(BRIDGE_REDIRECT_LOCATION_HEADER, location);
+    return new Response(null, { status: 200, headers });
+  };
 }
 
 /**

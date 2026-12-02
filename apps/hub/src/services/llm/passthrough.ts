@@ -84,6 +84,46 @@ function moveDashboardKey(request: Request): Request {
 }
 
 /**
+ * Internal to this file: the status of an upstream redirect, carried through
+ * `urlUpstream` on a 200. Node's fetch hands back the real 3xx under
+ * `redirect: "manual"`, which `urlUpstream` (webrun-http-proxy 0.4) reports as
+ * `502 upstream-redirect`; rule 3 rewrites its `Location` instead.
+ */
+const REDIRECT_STATUS = "x-hub-llm-redirect-status";
+
+/** The upstream fetch, with a 3xx that names a `Location` carried as a 200. */
+function carryingRedirects(fetchImpl: typeof fetch): typeof fetch {
+  return async (input, init) => {
+    const response = await fetchImpl(input, init);
+    const redirect =
+      response.status >= 300 && response.status < 400 && response.headers.has("location");
+    if (!redirect && !response.headers.has(REDIRECT_STATUS)) return response;
+    const headers = new Headers(response.headers);
+    // LiteLLM's own copy of the header is not trusted.
+    headers.delete(REDIRECT_STATUS);
+    if (!redirect) {
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
+    }
+    response.body?.cancel().catch(() => {});
+    headers.set(REDIRECT_STATUS, String(response.status));
+    return new Response(null, { status: 200, headers });
+  };
+}
+
+/** The redirect `carryingRedirects` carried, as a 3xx again. */
+function restoreRedirect(response: Response): Response {
+  const status = response.headers.get(REDIRECT_STATUS);
+  if (status == null) return response;
+  const headers = new Headers(response.headers);
+  headers.delete(REDIRECT_STATUS);
+  return new Response(null, { status: Number(status), headers });
+}
+
+/**
  * Build the passthrough handler — see the module comment for the rules it
  * implements. `init.upstream` is expected already normalized (no trailing
  * slash) — `llmModule` does that once, so this and `keys.ts` always agree.
@@ -94,12 +134,16 @@ export function createPassthrough(init: PassthroughInit): Passthrough {
 
   return async (incoming, hubPeerId) => {
     const request = moveDashboardKey(incoming);
+    // `forwardCookies`: LiteLLM's dashboard keeps its login in a `token`
+    // cookie, which webrun-http-proxy 0.4 would otherwise drop both ways.
     const forward = urlUpstream({
       base: `${init.upstream}/peers/${hubPeerId}`,
       stripRequestHeaders: [...MESH_CREDENTIAL_HEADERS, "authorization"],
-      ...(init.fetchImpl != null ? { fetchImpl: init.fetchImpl } : {}),
+      forwardCookies: true,
+      fetchImpl: carryingRedirects(init.fetchImpl ?? globalThis.fetch),
     });
-    const response = await forward(request);
+    const relayed = await forward(request);
+    const response = restoreRedirect(relayed);
 
     // Rule 5: an unreachable upstream, or an opaquely redirecting one (see
     // `urlUpstream`'s own comment on why the latter cannot happen from Node's

@@ -105,6 +105,16 @@ beforeAll(async () => {
       return;
     }
 
+    // The dashboard's login: a redirect that sets its `token` cookie.
+    if (url === `/peers/${HUB_PEER_ID}/llm/login-cookie`) {
+      res.writeHead(303, {
+        location: `${SENTINEL}/peers/${HUB_PEER_ID}/llm/ui/`,
+        "set-cookie": "token=abc; Path=/",
+      });
+      res.end();
+      return;
+    }
+
     if (url === `/peers/${HUB_PEER_ID}/llm/sse`) {
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.write("data: first\n\n");
@@ -269,6 +279,24 @@ describe("createPassthrough", () => {
       HUB_PEER_ID,
     );
     expect(response.headers.get("location")).toBe("https://example.test/somewhere");
+  });
+
+  it("rule 3: the dashboard's login cookie crosses both ways, its redirect too", async () => {
+    const passthrough = createPassthrough({ upstream });
+    const login = await passthrough(
+      new Request("http://mesh.local/llm/login-cookie", { redirect: "manual" }),
+      HUB_PEER_ID,
+    );
+    expect(login.status).toBe(303);
+    expect(login.headers.get("location")).toBe(`/peers/${HUB_PEER_ID}/llm/ui/`);
+    expect(login.headers.getSetCookie()).toEqual(["token=abc; Path=/"]);
+
+    const next = await passthrough(
+      new Request("http://mesh.local/llm/ui/", { headers: { cookie: "token=abc" } }),
+      HUB_PEER_ID,
+    );
+    const echoed = (await next.json()) as { headers: Record<string, string> };
+    expect(echoed.headers.cookie).toBe("token=abc");
   });
 
   it("rule 4: rewrites the /v2/login JSON body, dropping content-length", async () => {

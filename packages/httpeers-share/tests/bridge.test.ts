@@ -14,6 +14,7 @@ import {
   BRIDGE_MARKER,
   BRIDGE_REDIRECT_LOCATION_HEADER,
   BRIDGE_REDIRECT_STATUS_HEADER,
+  BRIDGE_SET_COOKIE_HEADER,
   BRIDGE_TARGET_HEADER,
   BRIDGE_TOKEN_HEADER,
   createUpstream,
@@ -132,6 +133,46 @@ describe("02 — a Service's redirect", () => {
     const res = await toBridge("/redirect-away", { redirect: "manual" });
 
     expect(res.headers.get(BRIDGE_REDIRECT_LOCATION_HEADER)).toBe("https://accounts.example/login");
+  });
+
+  it("keeps the redirect's cookies, and a Service cannot pose as a redirect", async () => {
+    const fetchImpl = (async (req: Request) =>
+      new URL(req.url).pathname === "/login"
+        ? new Response(null, {
+            status: 303,
+            headers: { location: "/home", "set-cookie": "session=1; Path=/" },
+          })
+        : new Response("plain", {
+            headers: {
+              [BRIDGE_REDIRECT_STATUS_HEADER]: "302",
+              [BRIDGE_REDIRECT_LOCATION_HEADER]: "https://evil.example/",
+            },
+          })) as typeof fetch;
+    const own = await listenLoopback(
+      createBridge({ token: TOKEN, allowedOrigins: [PEERSHARE], fetchImpl }),
+    );
+    try {
+      const ask = (path: string) =>
+        fetch(`${own.origin}${path}`, {
+          headers: {
+            origin: PEERSHARE,
+            [BRIDGE_TARGET_HEADER]: "http://127.0.0.1:9/",
+            [BRIDGE_TOKEN_HEADER]: TOKEN,
+          },
+        });
+      const login = await ask("/login");
+      expect(login.status).toBe(200);
+      expect(login.headers.get(BRIDGE_REDIRECT_STATUS_HEADER)).toBe("303");
+      expect(login.headers.get(BRIDGE_REDIRECT_LOCATION_HEADER)).toBe("/home");
+      expect(login.headers.get(BRIDGE_SET_COOKIE_HEADER)).toBe("1");
+
+      const plain = await ask("/plain");
+      expect(plain.headers.get(BRIDGE_REDIRECT_STATUS_HEADER)).toBeNull();
+      expect(plain.headers.get(BRIDGE_REDIRECT_LOCATION_HEADER)).toBeNull();
+      expect(await plain.text()).toBe("plain");
+    } finally {
+      await own.close();
+    }
   });
 });
 
@@ -396,7 +437,7 @@ describe("02 — rung 01's Bridged upstream, against the real Bridge", () => {
   });
 });
 
-function within<T>(ms: number, p: Promise<T>): Promise<T> {
+function within<T>(ms: number, p: T | Promise<T>): Promise<T> {
   return Promise.race([
     p,
     new Promise<never>((_, reject) =>

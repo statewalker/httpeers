@@ -9,7 +9,13 @@
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { Readable } from "node:stream";
-import { BRIDGE_MARKER, BRIDGE_TARGET_HEADER, BRIDGE_TOKEN_HEADER } from "../src/upstreams.js";
+import {
+  BRIDGE_MARKER,
+  BRIDGE_REDIRECT_LOCATION_HEADER,
+  BRIDGE_REDIRECT_STATUS_HEADER,
+  BRIDGE_TARGET_HEADER,
+  BRIDGE_TOKEN_HEADER,
+} from "../src/upstreams.js";
 
 export interface Running {
   origin: string;
@@ -129,6 +135,20 @@ export function startBridgeStub(token: string): Promise<Running> {
         ...(hasBody ? { body: Readable.toWeb(req) as ReadableStream, duplex: "half" } : {}),
         redirect: "manual",
       });
+      // A redirect is restated as a 200, as the real Bridge does (rung 02):
+      // the page's `urlUpstream` reports a real 3xx as `upstream-redirect`.
+      const location = upstream.headers.get("location");
+      if (upstream.status >= 300 && upstream.status < 400 && location != null) {
+        await upstream.body?.cancel();
+        res
+          .writeHead(200, {
+            [BRIDGE_MARKER]: "relayed",
+            [BRIDGE_REDIRECT_STATUS_HEADER]: String(upstream.status),
+            [BRIDGE_REDIRECT_LOCATION_HEADER]: location,
+          })
+          .end();
+        return;
+      }
       res.writeHead(upstream.status, {
         ...Object.fromEntries(upstream.headers),
         [BRIDGE_MARKER]: "relayed",
