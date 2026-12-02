@@ -92,14 +92,19 @@ export class TunnelSocket {
     });
     // `path` may be a full URL (`http://local/peers/<sharer>/s/<id>/live`), so
     // the caller's `fetch` gets the Request as built, streaming body and all.
-    void fetch(
-      new Request(/^https?:/.test(path) ? path : `http://tunnel${path}`, {
-        method: "POST",
-        headers: { [SOCKET_HEADER]: protocols.join(",") },
-        body,
-        duplex: "half",
-      } as RequestInit),
-    )
+    // A FetchHandler may answer synchronously; `Promise.resolve` also turns
+    // a synchronous throw into a rejection the `.catch` below sees.
+    void Promise.resolve()
+      .then(() =>
+        fetch(
+          new Request(/^https?:/.test(path) ? path : `http://tunnel${path}`, {
+            method: "POST",
+            headers: { [SOCKET_HEADER]: protocols.join(",") },
+            body,
+            duplex: "half",
+          } as RequestInit),
+        ),
+      )
       .then((res) => this.read(res))
       .catch(() => this.closed(1006, "the tunnel failed"));
   }

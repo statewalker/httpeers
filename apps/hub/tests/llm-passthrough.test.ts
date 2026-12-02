@@ -105,6 +105,27 @@ beforeAll(async () => {
       return;
     }
 
+    // A redirect with a body and its length, as Express's `res.redirect` sends it.
+    if (url === `/peers/${HUB_PEER_ID}/llm/redirect-with-body`) {
+      const body = "Found. Redirecting to /ui/";
+      res.writeHead(302, {
+        location: `${upstream}/peers/${HUB_PEER_ID}/llm/ui/`,
+        "content-length": String(Buffer.byteLength(body)),
+      });
+      res.end(body);
+      return;
+    }
+
+    // The dashboard's login: a redirect that sets its `token` cookie.
+    if (url === `/peers/${HUB_PEER_ID}/llm/login-cookie`) {
+      res.writeHead(303, {
+        location: `${SENTINEL}/peers/${HUB_PEER_ID}/llm/ui/`,
+        "set-cookie": "token=abc; Path=/",
+      });
+      res.end();
+      return;
+    }
+
     if (url === `/peers/${HUB_PEER_ID}/llm/sse`) {
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.write("data: first\n\n");
@@ -262,6 +283,18 @@ describe("createPassthrough", () => {
     expect(response.headers.get("location")).toBe(`/peers/${HUB_PEER_ID}/llm/ui/?login=success`);
   });
 
+  it("rule 3: a redirect with a body comes back without the body's length", async () => {
+    // The restored redirect has no body: a kept Content-Length would leave the client waiting.
+    const passthrough = createPassthrough({ upstream });
+    const response = await passthrough(
+      new Request("http://mesh.local/llm/redirect-with-body", { redirect: "manual" }),
+      HUB_PEER_ID,
+    );
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(`/peers/${HUB_PEER_ID}/llm/ui/`);
+    expect(response.headers.get("content-length")).toBeNull();
+  });
+
   it("rule 3: leaves a Location at an unrelated origin untouched", async () => {
     const passthrough = createPassthrough({ upstream });
     const response = await passthrough(
@@ -269,6 +302,24 @@ describe("createPassthrough", () => {
       HUB_PEER_ID,
     );
     expect(response.headers.get("location")).toBe("https://example.test/somewhere");
+  });
+
+  it("rule 3: the dashboard's login cookie crosses both ways, its redirect too", async () => {
+    const passthrough = createPassthrough({ upstream });
+    const login = await passthrough(
+      new Request("http://mesh.local/llm/login-cookie", { redirect: "manual" }),
+      HUB_PEER_ID,
+    );
+    expect(login.status).toBe(303);
+    expect(login.headers.get("location")).toBe(`/peers/${HUB_PEER_ID}/llm/ui/`);
+    expect(login.headers.getSetCookie()).toEqual(["token=abc; Path=/"]);
+
+    const next = await passthrough(
+      new Request("http://mesh.local/llm/ui/", { headers: { cookie: "token=abc" } }),
+      HUB_PEER_ID,
+    );
+    const echoed = (await next.json()) as { headers: Record<string, string> };
+    expect(echoed.headers.cookie).toBe("token=abc");
   });
 
   it("rule 4: rewrites the /v2/login JSON body, dropping content-length", async () => {
