@@ -161,12 +161,18 @@ export function startBridgeStub(token: string): Promise<Running> {
   });
 }
 
-/** A port that was listening and is now closed: connecting to it is refused. */
+/**
+ * An origin no request reaches. Not a port a server held and closed: the OS hands such a port to the
+ * next server that asks for port 0, and a test server started meanwhile (another test file runs in
+ * parallel) then answers as if the "dead" origin were alive. Port 9 is below the range servers are
+ * given, and on the Fetch spec's list of blocked ports: `fetch` refuses it without connecting.
+ */
 export async function deadOrigin(): Promise<string> {
-  const s = await startService();
-  await s.close();
-  return s.origin;
+  return DEAD_ORIGIN;
 }
+
+/** See {@link deadOrigin}. */
+export const DEAD_ORIGIN = "http://127.0.0.1:9";
 
 async function listen(
   handler: (req: IncomingMessage, res: ServerResponse) => Promise<void>,
