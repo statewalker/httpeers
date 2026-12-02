@@ -2,7 +2,13 @@
  * Candidates, against storage. The only module that decides what "exists".
  */
 import type { FileEntryStats, FilesApi } from "@statewalker/webrun-files";
-import { type CandidateKind, candidates, isConfigPath, normalizeRequestPath } from "./resolve.js";
+import {
+  type CandidateKind,
+  candidates,
+  isConfigPath,
+  isRulesFilePath,
+  normalizeRequestPath,
+} from "./resolve.js";
 
 export interface FoundFile {
   found: true;
@@ -49,7 +55,7 @@ export async function lookupFile(
   if (path == null) return NOT_FOUND;
 
   // 404, not 403: a 403 would confirm the directory exists.
-  if (isConfigPath(path)) return NOT_FOUND;
+  if (isConfigPath(path) || isRulesFilePath(path)) return NOT_FOUND;
 
   for (const candidate of candidates(path)) {
     const storagePath = `/${site}${candidate.path}`;

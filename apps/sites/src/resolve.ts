@@ -65,3 +65,12 @@ export function candidates(path: string): Candidate[] {
 export function isConfigPath(path: string): boolean {
   return path.split("/").includes(SITE_CONFIG_DIR);
 }
+
+/** A site's `_headers` and `_redirects` files, at its root (`site-rules.ts`). */
+export const HEADERS_FILE = "_headers";
+export const REDIRECTS_FILE = "_redirects";
+
+/** Is this one of the two rules files? They configure the site and are never served. */
+export function isRulesFilePath(path: string): boolean {
+  return path === `/${HEADERS_FILE}` || path === `/${REDIRECTS_FILE}`;
+}
