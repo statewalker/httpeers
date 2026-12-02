@@ -1,0 +1,106 @@
+# Visitor statistics for the project sites: Umami and its PostgreSQL, at stats.statewalker.com.
+#
+# A STACK OF ITS OWN, beside the edge stack (../docker-compose.yml), as the LLM appliance is:
+# Umami is reached only through Caddy, so it joins the edge network, and it starts, stops and
+# upgrades without touching Caddy, the relay or the sites. Compose project `httpeers-stats`; see
+# README.md for the first start and the human's steps.
+#
+# NO PUBLISHED PORT. Caddy proxies `stats.statewalker.com` to `umami:3000` over `httpeers_edge`
+# (deploy/Caddyfile). The database is on an internal network that only Umami and the backup
+# share: nothing on the edge network, Caddy included, can reach PostgreSQL.
+#
+# SECRETS. `${VAR:?...}`: compose refuses to start with one unset rather than run Umami with an
+# empty APP_SECRET or PostgreSQL with no password.
+
+name: httpeers-stats
+
+networks:
+  edge:
+    external: true
+    name: ${UMAMI_EDGE_NETWORK:-httpeers_edge}
+  db:
+    internal: true
+
+volumes:
+  # Every recorded visit. External for the same reason as the edge stack's relay key and RustFS
+  # data: `docker compose down -v` removes every volume compose owns, and this one cannot be
+  # rebuilt. Create it once: `docker volume create httpeers_umami_db`.
+  umami_db:
+    external: true
+    name: ${UMAMI_DB_VOLUME:-httpeers_umami_db}
+
+services:
+  umami:
+    # Pinned to a release and its digest, never `latest`: a new Umami may migrate the database on
+    # start. Bump deliberately, after a backup. Docker Hub's copy of the vendor's image: its
+    # amd64 and arm64 manifests are those of ghcr.io/umami-software/umami:3.5.0 (sha256:2777...,
+    # sha256:b4d5...), and it comes from the same registry as PostgreSQL.
+    image: umamisoftware/umami:3.5.0@sha256:0e7895d368e94b1b1dbd45eae4e2fb093ffbabfe498473579da4d7c7f3fe6c6c
+    restart: unless-stopped
+    init: true
+    environment:
+      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD:?set UMAMI_DB_PASSWORD in deploy/umami/.env}@umami-db:5432/umami
+      APP_SECRET: ${UMAMI_APP_SECRET:?set UMAMI_APP_SECRET in deploy/umami/.env}
+      # Umami asks its vendor for nothing: no telemetry beacon, no update check.
+      DISABLE_TELEMETRY: "1"
+      DISABLE_UPDATES: "1"
+    depends_on:
+      umami-db:
+        condition: service_healthy
+    networks:
+      # The service name `umami` is its address on the edge network: Caddy's `reverse_proxy
+      # umami:3000` resolves it there, across compose projects.
+      - edge
+      - db
+    # A ceiling, so a leak or a flood of events cannot take the memory the relay and the sites
+    # need. Measured use is in README.md.
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:3000/api/heartbeat >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  umami-db:
+    image: postgres:16.13-alpine@sha256:4e6e670bb069649261c9c18031f0aded7bb249a5b6664ddec29c013a89310d50
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: umami
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${UMAMI_DB_PASSWORD:?set UMAMI_DB_PASSWORD in deploy/umami/.env}
+    volumes:
+      - umami_db:/var/lib/postgresql/data
+      - ${UMAMI_BACKUP_DIR:-./backups}:/backups:ro
+    networks:
+      - db
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U umami -d umami"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # A dump of the database once a day, kept 14 days, in a host directory (UMAMI_BACKUP_DIR) that
+  # the server's own backup copies off the machine. The same image as the database, so pg_dump
+  # always matches the server's version.
+  umami-backup:
+    image: postgres:16.13-alpine@sha256:4e6e670bb069649261c9c18031f0aded7bb249a5b6664ddec29c013a89310d50
+    restart: unless-stopped
+    entrypoint: ["/backup.sh"]
+    environment:
+      PGHOST: umami-db
+      PGUSER: umami
+      PGDATABASE: umami
+      PGPASSWORD: ${UMAMI_DB_PASSWORD:?set UMAMI_DB_PASSWORD in deploy/umami/.env}
+      BACKUP_INTERVAL_SECONDS: ${UMAMI_BACKUP_INTERVAL_SECONDS:-86400}
+      BACKUP_KEEP_DAYS: ${UMAMI_BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ${UMAMI_BACKUP_DIR:-./backups}:/backups
+    depends_on:
+      umami-db:
+        condition: service_healthy
+    networks:
+      - db
+    mem_limit: 128m

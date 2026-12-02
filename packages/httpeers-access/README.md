@@ -28,7 +28,7 @@ No peer dependencies.
 
 | Import | For | Gives |
 |---|---|---|
-| `.` | a **member** (anything that serves) | `withAccess`, `access`, `verifyToken`, `ruleSet`, `roleNames`, `capabilityNames`, `deriveCapabilities`, `RevocationCache`, `selfCertifyingKeys`, `meshIdOf`, `guardStream`, `LIMITS` |
+| `.` | a **member** (anything that serves) | `withAccess`, `access`, `verifyToken`, `ruleSet`, `roleNames`, `capabilityNames`, `deriveCapabilities`, `RevocationCache`, `MeshRevocationCaches`, `selfCertifyingKeys`, `meshIdOf`, `guardStream`, `LIMITS` |
 | `./issuer` | a **hub** | `mintToken`, `generateSigner`, `RevocationRegistry` |
 | `./engine` | nobody | `initBiscuit` — deprecated no-op, kept so existing imports compile |
 
@@ -80,6 +80,23 @@ const claims = await verifyToken(token, {
   issuer: hubPeerId,
   connectionPeer: provenPeerId,  // what the transport proved; ANONYMOUS fails the token's binding check
 }); // throws TokenVerificationError
+```
+
+An issuer that grants more than roles (a broker naming an origin or a right) adds authority
+facts. They are facts only, never checks, and every term is bound as a parameter. The
+predicates the token's own claims and checks use (`time_ms`, `connection_peer`, `role`, ...;
+`RESERVED_TOKEN_PREDICATES`) are refused. `verifyToken` returns the facts as `claims.facts`,
+read from the authority block alone, so an appended block can neither add nor change them.
+`claims.iat` is what `RevocationRegistry.check(claims)` needs:
+
+```ts
+const token = await mintToken({
+  signer, sub: memberPeerId, roles: ["member"], ttlMs: 60_000,
+  facts: [["origin", "https://example.org"], ["right", "tabs", "query"]],
+});
+const claims = await verifyToken(token, { issuer: hubPeerId, connectionPeer: memberPeerId });
+claims.facts; // [["origin", "https://example.org"], ["right", "tabs", "query"]]
+claims.iat;   // mint time, in ms
 ```
 
 Ask what a rule set grants:
@@ -148,6 +165,27 @@ policy naming a capability no rule derives; a rule deriving a fact the node or
 the token asserts (a forged input); and a policy in `rules` or a rule in
 `policies`.
 
+An application that asserts facts of its own declares them in `facts`
+(`name` or `name/arity`), and binds values such as a mesh id through `params`:
+each `{name}` is a term, never text. `authorize` then takes the facts in
+`extra`. A predicate that is not declared is refused in the rules and in
+`extra` alike, a declared one may not be derived by a rule, and the node's
+and the token's predicates cannot be declared:
+
+```ts
+const rules = ruleSet({
+  facts: ["target_owned/1", "right/2"],
+  params: { mesh: meshId },
+  rules: [
+    'capability("tabs:query") <- mesh({mesh}), role("tabs")',
+    'capability("tabs:own") <- capability("tabs:query"), target_owned($t), right("tabs", "query")',
+  ],
+  policies: ['allow if capability("tabs:own"), operation("query")'],
+});
+authorize(rules, { operation: "query", resource: "/tabs",
+  extra: [["target_owned", tabId], ["right", "tabs", "query"]] }, claims);
+```
+
 Policies are emitted **deny first**. Biscuit evaluates policies in order and the
 first match wins, so a `deny` must beat any `allow` that also matches.
 
@@ -169,6 +207,11 @@ A token states its roles until it expires. `RevocationRegistry.changeRoles`
 (hub side) records the change so tokens minted before it stop verifying;
 `RevocationCache` (member side) holds the hub's list. Without the revocation, a
 demoted admin keeps admin for the life of its token.
+
+A `RevocationCache` is keyed by subject alone: one cache per mesh. A broker that
+checks tokens of several meshes uses `MeshRevocationCaches`, which routes each
+token by its `mesh` claim to that mesh's own cache (`forMesh(hubPeerId).update(...)`
+with that hub's list), so a key revoked in one mesh is still accepted in another.
 
 ### Not implemented
 

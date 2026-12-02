@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Static site host — one site per storage prefix, named after its domain.",
+  "description": "Static site host \u2014 one site per storage prefix, named after its domain.",
   "bugs": {
     "url": "https://github.com/statewalker/httpeers/issues"
   },
@@ -19,9 +19,10 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "typecheck:tests": "tsc -p tsconfig.tests.json",
-    "lint": "biome check src tests",
+    "lint": "biome check src tests tests-browser",
     "start": "node dist/main.js",
-    "dev": "tsx src/main.ts"
+    "dev": "tsx src/main.ts",
+    "test:browser": "vitest run --config vitest.browser.config.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "catalog:",
@@ -35,6 +36,7 @@
   "devDependencies": {
     "@biomejs/biome": "catalog:",
     "@types/node": "catalog:",
+    "playwright": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

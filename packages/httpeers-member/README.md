@@ -31,6 +31,9 @@ stays free of it. Install what your entry point imports:
   `@chainsafe/libp2p-yamux`.
 - `./browser`: the same minus `@libp2p/tcp`, plus `idb-keyval` and
   `@statewalker/webrun-http-browser` (the ServiceWorker edge).
+- `./extension`: the same as `./browser` without `@statewalker/webrun-http-browser`.
+- `./edge`: `@statewalker/webrun-http-browser` alone.
+- `./browser-hub`: the same as `./extension`.
 
 Under Node, `@libp2p/webrtc` needs the native `node-datachannel` module (0.33.6
 or newer; its binary comes from the optional `@node-datachannel/<platform>`
@@ -42,6 +45,9 @@ if the loaded libdatachannel is older than 0.24.6.
 | `.` | `startMember`, `createPeerSession`, the join blob (`encodeJoinBlob`, `decodeJoinBlob`, `joinUrl`, `invitationFromQrText`), `createGateway`, `createEdgeDispatch`, `peerRequest`, identity and mesh memory |
 | `./node` | `nodePlatform` (a value: a Node member has nothing per-instance to build), `createNodeMemberNode` |
 | `./browser` | `browserPlatform()`, `createSession()`, `mountEdge`, `watchPageWake`, `idbBackend`, `idbBytesBackend`, `resetBrowserState`, `UncontrolledPageError` |
+| `./extension` | `extensionPlatform()`, `runtimeMessageWake`, `createBrowserNode`, `watchPageWake`, `idbBackend`, `idbBytesBackend`, `resetBrowserState`: `./browser` without the ServiceWorker edge, for an extension's offscreen document or a worker |
+| `./edge` | `mountEdge`, `UncontrolledPageError` alone (also re-exported by `./browser`) |
+| `./browser-hub` | `startBrowserHub()`: a hub assembled in a browser runtime (node, relay reservation, hub, `servePeer`), with no edge |
 | `./reset` | `resetBrowserState()` alone, with no imports, for a rescue page |
 
 ```ts
@@ -73,6 +79,13 @@ await member.fetch(new Request(`http://local/peers/${otherPeer}/hello`));
 member.hubLink();                // "direct" | "relay"
 ```
 
+Several meshes in one runtime: one libp2p node per mesh. Each `startMember` builds its
+own node through the platform; two memberships may share one key on two nodes (which
+links them publicly, since both have the same peer id). A caller may hand `startMember`
+a node it owns (`node`); `startMember` then never stops that node, not on a failed start
+and not on `stop()`. A node takes one handler per protocol, so a second mesh on the same
+node needs its own `protocol`, which that mesh's hub must serve too.
+
 A page, with the operator controls a join widget drives:
 
 ```ts
@@ -89,6 +102,55 @@ await session.join(pastedText);  // a join blob, a bare invitation id, or a join
 // later: session.disconnect(), session.reconnect(), session.resetIdentity()
 ```
 
+A member in a Chrome MV3 extension's **offscreen document**. An extension cannot
+register a second ServiceWorker, so there is no `mountEdge`: the extension's own
+service worker is the edge and forwards to `member.fetch` (over `chrome.runtime`
+messages). The broker wakes the member's supervisor with a message, which also
+covers the service worker restarting. Nothing here needs
+`@statewalker/webrun-http-browser`:
+
+```ts
+// offscreen.ts, created with chrome.offscreen.createDocument({ reasons: ["WEB_RTC"], ... })
+import { startMember } from "@statewalker/httpeers-member";
+import { extensionPlatform, runtimeMessageWake } from "@statewalker/httpeers-member/extension";
+
+const member = await startMember({
+  key: "peers", mounts, rules, config, invitationId,
+  platform: extensionPlatform({ wake: runtimeMessageWake(chrome.runtime) }),
+});
+
+// service-worker.ts: wake the offscreen members when the worker starts or the network returns
+chrome.runtime.sendMessage({ type: "httpeers:wake" }).catch(() => {});
+```
+
+Keep the worker stateless: state lives in the offscreen document or IndexedDB, both sides
+send requests with `chrome.runtime.sendMessage`, and Ports are reopened lazily
+(statewalker-root's `docs/research/webrun-devtools-offscreen-hub.md`).
+
+A hub in the same offscreen document, with its own IndexedDB database (one name per hub when
+one document hosts several meshes) and no edge:
+
+```ts
+import { startBrowserHub } from "@statewalker/httpeers-member/browser-hub";
+
+const hub = await startBrowserHub({
+  privateKey,                    // keep it (IndexedDB): the hub's peerId is the mesh
+  relayAddrs,
+  rules,                         // must grant std:presence.write and std:mesh.read to members
+  storageName: "mesh-a",         // idbStorage("mesh-a"); or pass `storage`
+});
+const { id } = await hub.hub.invitations.create(["member"], 10 * 60_000);
+// hub.peer.dispatch is what an edge would mount; a page mounts one with `./edge`
+```
+
+**Relay-only mode.** A runtime without `RTCPeerConnection`, such as an extension's service
+worker, cannot upgrade a member to WebRTC, so the member stays on the relayed circuit. libp2p
+refuses protocols on such a limited connection by default, and the join dies with
+`PeerStreamResetError`. `startBrowserHub({ serveOnLimitedConnection: true })` (the same option
+on `servePeer`) serves there too. Every byte then crosses the relay, under its per-connection
+limits, and no member can reserve on the hub. Use it only where WebRTC is missing: an offscreen
+document has WebRTC.
+
 The mesh as plain HTTP, for a client that knows nothing about peers:
 
 ```ts
@@ -97,6 +159,11 @@ import { createGateway } from "@statewalker/httpeers-member";
 const gateway = createGateway({ source: member, basePath: "", edgeKey: "peers" });
 // gateway is a FetchHandler serving /{peerId}/{path}
 ```
+
+The gateway calls as the member: it removes a caller's `x-httpeers-token` (and any
+proven-peer header) before dispatch, so the edge attaches the member's own token.
+Pass `forwardCallerToken: true` only where the caller is meant to choose its own
+credential.
 
 A rescue page that returns the origin to a first visit:
 

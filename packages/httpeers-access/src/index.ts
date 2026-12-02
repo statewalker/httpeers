@@ -25,6 +25,7 @@ export {
 // Revocation, member side. The REGISTRY — the hub's half — is in `./issuer`.
 export {
   type ChangeEntry,
+  MeshRevocationCaches,
   RevocationCache,
   type RevocationCacheInit,
   type RevocationChecker,
@@ -68,7 +69,10 @@ export {
 // Verification.
 export {
   LIMITS,
+  RESERVED_TOKEN_PREDICATES,
+  type TokenFact,
   TokenVerificationError,
+  type VerifiedClaims,
   type VerifyTokenOptions,
   verifyToken,
   warmUpTokens,
