@@ -174,7 +174,7 @@ describe("01 — what is down", () => {
 });
 
 /** Fails instead of hanging: a buffering relay never delivers the first chunk. */
-function within<T>(ms: number, p: Promise<T>): Promise<T> {
+function within<T>(ms: number, p: T | Promise<T>): Promise<T> {
   return Promise.race([
     p,
     new Promise<never>((_, reject) =>
