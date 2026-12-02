@@ -1,5 +1,20 @@
 # @statewalker/httpeers-libp2p
 
+## 0.8.0
+
+### Minor Changes
+
+- Release of the changes since the last published version:
+  
+  - @statewalker/webrun-msgpack ^0.14.1 -> ^0.16.0
+  - @statewalker/webrun-rpc ^0.15.1 -> ^0.17.0
+  - @statewalker/webrun-streams-libp2p ^0.7.1 -> ^0.9.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @statewalker/httpeers-bridge@0.5.0
+
 ## 0.7.0
 
 ### Minor Changes

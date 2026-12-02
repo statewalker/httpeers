@@ -1,5 +1,18 @@
 # @statewalker/httpeers-member
 
+## 0.9.0
+
+### Minor Changes
+
+- Release of the changes since the last published version:
+  
+  - @statewalker/httpeers-libp2p crosses a breaking line
+
+### Patch Changes
+
+- Updated dependencies
+  - @statewalker/httpeers-libp2p@0.8.0
+
 ## 0.8.0
 
 ### Minor Changes
