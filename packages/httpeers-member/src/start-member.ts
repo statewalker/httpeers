@@ -243,6 +243,26 @@ export function fallsBackToRelay(err: unknown): boolean {
   );
 }
 
+/**
+ * May a second WebRTC upgrade to the hub succeed where the first failed?
+ * Yes, unless the failure says WebRTC cannot work on this route at all:
+ *
+ *   - `UnsupportedProtocolError` -- the hub does not speak the WebRTC
+ *     signalling protocol (a hub started without the upgrade);
+ *   - `NoValidAddressesError` -- there is no address to dial.
+ *
+ * Every other failure may be transient (statewalker/httpeers#180: the peer
+ * connection closed by the far side during signalling, a dial that ran out of
+ * time on a loaded machine), and one more attempt is cheaper than a member
+ * demoted to the relay circuit for its whole run. Matched by `name`, as
+ * libp2p's errors carry it, so a copy of `@libp2p/interface` other than this
+ * package's is matched too.
+ */
+export function upgradeMayRecover(err: unknown): boolean {
+  const name = err instanceof Error ? err.name : undefined;
+  return name !== "UnsupportedProtocolError" && name !== "NoValidAddressesError";
+}
+
 export async function startMember(init: StartMemberInit): Promise<MemberHandle> {
   const onState = init.onState ?? ((): void => {});
   const relayAddr = init.config.relayAddrs[0];
@@ -305,15 +325,25 @@ export async function startMember(init: StartMemberInit): Promise<MemberHandle> 
     });
     unwind.push(async () => await peer.stop());
 
-    // WEBRTC FIRST, ONCE PER JOIN, THEN THE RELAY CIRCUIT. Any failure of the
+    // WEBRTC FIRST, TWICE AT MOST, THEN THE RELAY CIRCUIT. Any failure of the
     // upgrade counts: a hub that WebRTC cannot reach fails in more ways than
     // one (no route, ICE timeout, no transport), and the fallback is the same
-    // for all.
+    // for all. The second attempt is for failures that are gone a moment
+    // later (the peer connection closed during signalling, a dial out of time
+    // on a loaded machine): the fallback holds for the member's whole run and
+    // costs it its reservation, so one transient failure must not decide it
+    // (statewalker/httpeers#180). A failure that says WebRTC cannot work on
+    // this route is not tried again (`upgradeMayRecover`).
     onState("dialing-hub");
     let hubLink: HubLink;
     let hubLinkNote: string | undefined;
     try {
-      await reachHub(node, relayAddr, hubPeerId);
+      try {
+        await reachHub(node, relayAddr, hubPeerId);
+      } catch (firstErr) {
+        if (!upgradeMayRecover(firstErr)) throw firstErr;
+        await reachHub(node, relayAddr, hubPeerId);
+      }
       hubLink = "direct";
     } catch (upgradeErr) {
       try {
