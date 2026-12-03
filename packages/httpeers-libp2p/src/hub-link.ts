@@ -44,6 +44,9 @@ export function hubRoute(hubPeerId: string, peerId: string): string {
  * (node-datachannel >= 0.33.6, pinned as a floor in the workspace): older
  * releases could start DTLS on the offerer before the remote fingerprint was
  * committed (`DTLS alert: unknown CA`), and this dial used to be retried for it.
+ * A caller that can wait may still try once more after a transient failure:
+ * `startMember` does, before it settles for the relay circuit
+ * (statewalker/httpeers#180).
  */
 export async function reachHub(node: Libp2p, relayAddr: string, hubPeerId: string): Promise<void> {
   await node.dial(multiaddr(`${relayAddr}/p2p-circuit/webrtc/p2p/${hubPeerId}`));
