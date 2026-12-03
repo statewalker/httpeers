@@ -13,7 +13,7 @@
  */
 
 import { createMounts, lookupPeer, MESH_TOKEN_HEADER } from "@statewalker/httpeers-core";
-import { type MemberHandle, startMember } from "@statewalker/httpeers-member";
+import { type MemberHandle, MemberJoinError, startMember } from "@statewalker/httpeers-member";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   HEARTBEAT_INTERVAL_MS,
@@ -64,6 +64,36 @@ async function meshWithSlowFirstHeartbeat(): Promise<Mesh> {
   return live;
 }
 
+/**
+ * A mesh whose hub refuses each member's first heartbeat (its first tokened
+ * presence write) with `status`, as a hub does for a membership revoked
+ * between the join and that heartbeat (403) or a second node beating under
+ * the identity (409). Later writes reach the hub's own handler.
+ */
+async function meshRefusingFirstHeartbeat(status: number, message: string): Promise<Mesh> {
+  const beaten = new Set<string>();
+  let live: Mesh | undefined;
+  live = await startMesh({
+    extraMounts: {
+      "/.well-known/presence": async (req) => {
+        const peer = String(lookupPeer(req));
+        if (req.headers.has(MESH_TOKEN_HEADER) && !beaten.has(peer)) {
+          beaten.add(peer);
+          return new Response(JSON.stringify({ error: message }), {
+            status,
+            headers: { "content-type": "application/json" },
+          });
+        }
+        const own = live?.hub.mounts.match("/.well-known");
+        if (own == null) throw new Error("the hub serves no /.well-known");
+        return await own(req);
+      },
+    },
+  });
+  meshes.push(live);
+  return live;
+}
+
 async function join(live: Mesh, key: string, body: string): Promise<MemberHandle> {
   const mounts = createMounts();
   mounts.provide("/hello", async () => new Response(body));
@@ -92,4 +122,18 @@ describe("a member's first heartbeat", () => {
       body: "hello from target",
     });
   }, 120_000);
+
+  for (const [status, reason] of [
+    [403, "not-a-member"],
+    [409, "duplicate-identity"],
+  ] as const) {
+    it(`refused (${status}) makes startMember fail with ${reason}, not report ready`, async () => {
+      const live = await meshRefusingFirstHeartbeat(status, "refused by the test hub");
+      const outcome = await join(live, `refused-${status}`, "never served").then(
+        () => "ready",
+        (err: unknown) => (err instanceof MemberJoinError ? err.reason : String(err)),
+      );
+      expect(outcome).toBe(reason);
+    }, 120_000);
+  }
 });
