@@ -1,5 +1,13 @@
 # @statewalker/httpeers-libp2p
 
+## 0.8.1
+
+### Patch Changes
+
+- Release of the changes since the last published version:
+  
+  - files changed: dist/hub-link.d.ts, dist/hub-link.d.ts.map, dist/hub-link.js, src/hub-link.ts
+
 ## 0.8.0
 
 ### Minor Changes
