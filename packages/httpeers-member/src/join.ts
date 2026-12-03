@@ -435,6 +435,17 @@ export interface JoinHandle {
    * is never handed a token of its own.
    */
   token(): string;
+  /**
+   * Settles when the first heartbeat, fired at once, has finished: landed, or
+   * failed and left to the next tick. Never rejects.
+   *
+   * UNTIL IT LANDS THIS PEER REFUSES EVERY TOKEN. The revocation cache is
+   * created empty and stale, and only a successful heartbeat stamps it fresh
+   * (`REVOCATION_MAX_STALENESS_MS`), so a call arriving before then is
+   * refused 403 `revocation list is stale`. `startMember` waits for this
+   * before it reports the member ready (statewalker/httpeers#207).
+   */
+  firstHeartbeat: Promise<void>;
   stop(): void;
 }
 
@@ -584,7 +595,8 @@ export function startJoin(init: JoinInit): JoinHandle {
   }
 
   const heartbeatTimer = setInterval(() => void heartbeatOnce(), heartbeatIntervalMs);
-  void heartbeatOnce();
+  // Never rejects: `heartbeatOnce` catches everything.
+  const firstHeartbeat = heartbeatOnce();
 
   let hubPeerIdObj: PeerId | undefined;
   try {
@@ -624,6 +636,7 @@ export function startJoin(init: JoinInit): JoinHandle {
     meshView: () => meshViewCache,
     rules: () => rulesCache,
     token: () => token, // read at call time, never snapshotted -- see `JoinHandle.token`.
+    firstHeartbeat,
     stop() {
       clearInterval(heartbeatTimer);
       clearInterval(keepaliveTimer);

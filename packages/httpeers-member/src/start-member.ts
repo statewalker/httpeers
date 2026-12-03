@@ -478,6 +478,12 @@ export async function startMember(init: StartMemberInit): Promise<MemberHandle> 
           : undefined,
     });
     unwind.push(async () => join.stop());
+    // READY MEANS SERVING. Until the first heartbeat lands, this member's
+    // revocation list is stale and every token it is shown is refused 403; a
+    // member another one calls the moment it is "ready" would refuse it
+    // (statewalker/httpeers#207). One heartbeat is a presence write, plus the
+    // reads its version vector asks for, over the link just made.
+    await join.firstHeartbeat;
 
     onState("mounting-edge");
     const dispatchInit: EdgeDispatchInit = {
