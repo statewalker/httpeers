@@ -478,6 +478,21 @@ export async function startMember(init: StartMemberInit): Promise<MemberHandle> 
           : undefined,
     });
     unwind.push(async () => join.stop());
+    // READY MEANS SERVING. Until the first heartbeat lands, this member's
+    // revocation list is stale and every token it is shown is refused 403; a
+    // member another one calls the moment it is "ready" would refuse it
+    // (statewalker/httpeers#207). One heartbeat is a presence write, plus the
+    // reads its version vector asks for, over the link just made.
+    // A REFUSED first heartbeat fails the start, as a refused resume probe
+    // does: reporting ready would show a live page until the next tick's
+    // refusal, which the session ignores while it is still starting.
+    const refusal = await join.firstHeartbeat;
+    if (refusal != null) {
+      throw new MemberJoinError(
+        refusal.kind === "refused" ? "presence-refused" : refusal.kind,
+        `the hub (${hubPeerId}) refused this peer's first heartbeat: ${refusal.message}`,
+      );
+    }
 
     onState("mounting-edge");
     const dispatchInit: EdgeDispatchInit = {

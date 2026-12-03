@@ -435,6 +435,19 @@ export interface JoinHandle {
    * is never handed a token of its own.
    */
   token(): string;
+  /**
+   * Settles when the first heartbeat, fired at once, has finished: landed, or
+   * failed and left to the next tick (`undefined` for both), or refused by
+   * the hub (the `PresenceRefusal`, also told to `onPresenceRefused`). Never
+   * rejects.
+   *
+   * UNTIL IT LANDS THIS PEER REFUSES EVERY TOKEN. The revocation cache is
+   * created empty and stale, and only a successful heartbeat stamps it fresh
+   * (`REVOCATION_MAX_STALENESS_MS`), so a call arriving before then is
+   * refused 403 `revocation list is stale`. `startMember` waits for this
+   * before it reports the member ready (statewalker/httpeers#207).
+   */
+  firstHeartbeat: Promise<PresenceRefusal | undefined>;
   stop(): void;
 }
 
@@ -473,7 +486,8 @@ export function startJoin(init: JoinInit): JoinHandle {
   let rulesVersion = 0;
   let revocationEntriesCache: ChangeEntry[] = [];
 
-  async function heartbeatOnce(): Promise<void> {
+  /** One heartbeat; the hub's refusal when it refused it, else `undefined`. */
+  async function heartbeatOnce(): Promise<PresenceRefusal | undefined> {
     if (heartbeatInFlight) return; // never overlap two in-flight heartbeats -- see the module comment on why this is safe to just skip a tick rather than queue.
     heartbeatInFlight = true;
     // EVERYTHING BELOW IS INSIDE ONE try/catch, DELIBERATELY -- not only
@@ -517,10 +531,9 @@ export function startJoin(init: JoinInit): JoinHandle {
         // page that only stopped advancing its caches would sit there
         // looking joined. Every cache is still left exactly as it was --
         // that part was always right.
-        init.onPresenceRefused?.(
-          classifyPresenceRefusal(res.status, await res.text().catch(() => "")),
-        );
-        return;
+        const refusal = classifyPresenceRefusal(res.status, await res.text().catch(() => ""));
+        init.onPresenceRefused?.(refusal);
+        return refusal;
       }
 
       const body = (await res.json()) as PresenceHeartbeatResponse;
@@ -584,7 +597,8 @@ export function startJoin(init: JoinInit): JoinHandle {
   }
 
   const heartbeatTimer = setInterval(() => void heartbeatOnce(), heartbeatIntervalMs);
-  void heartbeatOnce();
+  // Never rejects: `heartbeatOnce` catches everything.
+  const firstHeartbeat = heartbeatOnce();
 
   let hubPeerIdObj: PeerId | undefined;
   try {
@@ -624,6 +638,7 @@ export function startJoin(init: JoinInit): JoinHandle {
     meshView: () => meshViewCache,
     rules: () => rulesCache,
     token: () => token, // read at call time, never snapshotted -- see `JoinHandle.token`.
+    firstHeartbeat,
     stop() {
       clearInterval(heartbeatTimer);
       clearInterval(keepaliveTimer);
