@@ -1,5 +1,13 @@
 # @statewalker/httpeers-share
 
+## 0.10.2
+
+### Patch Changes
+
+- Release of the changes since the last published version:
+  
+  - @statewalker/httpeers-member ^0.9.1 -> ^0.9.2
+
 ## 0.10.1
 
 ### Patch Changes
