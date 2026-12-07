@@ -2,7 +2,7 @@
   "name": "@statewalker/httpeers-site",
   "private": true,
   "type": "module",
-  "description": "The httpeers website (Astro, Tailwind CSS, shadcn/ui tokens), with live examples of the libraries.",
+  "description": "The httpeers website (httpeers.com), built by @statewalker/site-astro (sw-site): the README, the security model, the guides, the packages' READMEs and the live examples as Observable cell pages.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -10,15 +10,9 @@
     "directory": "site"
   },
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build && node scripts/compress.mjs",
-    "preview": "astro preview",
-    "typecheck": "astro sync && tsc --noEmit",
-    "check:links": "node scripts/check-links.mjs",
-    "check:examples": "node scripts/check-examples.mjs"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@astrojs/markdown-remark": "catalog:",
     "@fontsource-variable/inter": "catalog:",
     "@fontsource-variable/jetbrains-mono": "catalog:",
     "@statewalker/httpeers-access": "workspace:^",
@@ -26,16 +20,10 @@
     "@statewalker/httpeers-core": "workspace:^",
     "@statewalker/httpeers-hub": "workspace:^",
     "@statewalker/httpeers-qr": "workspace:^",
-    "@statewalker/webrun-biscuit": "workspace:^",
-    "@tailwindcss/vite": "catalog:",
-    "astro": "catalog:",
-    "clsx": "catalog:",
-    "tailwind-merge": "catalog:",
-    "tailwindcss": "catalog:"
+    "@statewalker/webrun-biscuit": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "playwright": "catalog:",
     "typescript": "catalog:"
   }
 }

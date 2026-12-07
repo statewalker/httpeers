@@ -21,7 +21,7 @@ model.
 
 - **Addressing is universal and symmetric.** Every member peer's HTTP surface is
   reachable from every other member through a *local* URL on your own origin —
-  `fetch(`${baseUrl}${peerId}/path`)` — resolved by your ServiceWorker edge and
+  ``fetch(`${baseUrl}${peerId}/path`)`` — resolved by your ServiceWorker edge and
   carried over the mesh. In the plan9/NFS sense the entire mesh is mounted into
   each peer's local namespace: a remote resource is *addressed* exactly like a
   local one.

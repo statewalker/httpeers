@@ -1,0 +1,201 @@
+{
+  "title": "httpeers",
+  "description": "A peer-to-peer mesh where everything is a fetch(): Node processes and browser pages serve HTTP handlers to each other over libp2p, and each peer decides who may call it.",
+  "url": "https://httpeers.com",
+  "repo": "statewalker/httpeers",
+  "nav": [
+    {
+      "page": "",
+      "label": "Home"
+    },
+    {
+      "label": "Start",
+      "items": [
+        {
+          "page": "docs",
+          "label": "Getting started"
+        },
+        {
+          "page": "docs/overview",
+          "label": "Overview (README)"
+        },
+        {
+          "page": "docs/architecture",
+          "label": "Architecture"
+        }
+      ]
+    },
+    {
+      "label": "Security",
+      "items": [
+        {
+          "page": "docs/security",
+          "label": "Security model"
+        },
+        {
+          "page": "docs/access",
+          "label": "Access control"
+        },
+        {
+          "page": "docs/membership",
+          "label": "Joining a mesh"
+        }
+      ]
+    },
+    {
+      "label": "Examples",
+      "items": [
+        {
+          "page": "examples",
+          "label": "Overview"
+        },
+        {
+          "page": "examples/mesh-over-ports",
+          "label": "Two peers, one fetch()"
+        },
+        {
+          "page": "examples/access-tokens",
+          "label": "Tokens and policy"
+        },
+        {
+          "page": "examples/delegation",
+          "label": "Narrowing a token"
+        },
+        {
+          "page": "examples/app-grants",
+          "label": "Passing a right to another peer"
+        },
+        {
+          "page": "examples/hub-invitation",
+          "label": "A hub in a tab, and an invitation"
+        }
+      ]
+    },
+    {
+      "label": "Guides",
+      "items": [
+        {
+          "page": "docs/deploy",
+          "label": "Deployment runbook"
+        },
+        {
+          "page": "docs/publish",
+          "label": "Publishing sites"
+        }
+      ]
+    },
+    {
+      "label": "Packages",
+      "items": [
+        {
+          "page": "docs/packages/httpeers-core",
+          "label": "core"
+        },
+        {
+          "page": "docs/packages/httpeers-person",
+          "label": "person"
+        },
+        {
+          "page": "docs/packages/webrun-biscuit",
+          "label": "webrun-biscuit"
+        },
+        {
+          "page": "docs/packages/httpeers-access",
+          "label": "access"
+        },
+        {
+          "page": "docs/packages/httpeers-bridge",
+          "label": "bridge"
+        },
+        {
+          "page": "docs/packages/httpeers-libp2p",
+          "label": "libp2p"
+        },
+        {
+          "page": "docs/packages/httpeers-hub",
+          "label": "hub"
+        },
+        {
+          "page": "docs/packages/httpeers-member",
+          "label": "member"
+        },
+        {
+          "page": "docs/packages/httpeers-ghost",
+          "label": "ghost"
+        },
+        {
+          "page": "docs/packages/httpeers-share",
+          "label": "share"
+        },
+        {
+          "page": "docs/packages/httpeers-qr",
+          "label": "qr"
+        },
+        {
+          "page": "docs/packages/httpeers-join",
+          "label": "join"
+        }
+      ]
+    },
+    {
+      "label": "Apps",
+      "collapsed": true,
+      "items": [
+        {
+          "page": "docs/apps/relay",
+          "label": "Circuit relay"
+        },
+        {
+          "page": "docs/apps/sites",
+          "label": "Static-site host"
+        },
+        {
+          "page": "docs/apps/session-shell",
+          "label": "Session shell"
+        },
+        {
+          "page": "docs/apps/hub",
+          "label": "Hub daemon"
+        },
+        {
+          "page": "docs/apps/llm-chat",
+          "label": "LLM chat"
+        },
+        {
+          "page": "docs/apps/demos",
+          "label": "Demo sites"
+        }
+      ]
+    }
+  ],
+  "files": {
+    "README.md": "docs/overview",
+    "docs/security-model.md": "docs/security",
+    "deploy/README.md": "docs/deploy",
+    "tools/publish/README.md": "docs/publish",
+    "packages/httpeers-core/README.md": "docs/packages/httpeers-core",
+    "packages/httpeers-person/README.md": "docs/packages/httpeers-person",
+    "packages/webrun-biscuit/README.md": "docs/packages/webrun-biscuit",
+    "packages/httpeers-access/README.md": "docs/packages/httpeers-access",
+    "packages/httpeers-bridge/README.md": "docs/packages/httpeers-bridge",
+    "packages/httpeers-libp2p/README.md": "docs/packages/httpeers-libp2p",
+    "packages/httpeers-hub/README.md": "docs/packages/httpeers-hub",
+    "packages/httpeers-member/README.md": "docs/packages/httpeers-member",
+    "packages/httpeers-ghost/README.md": "docs/packages/httpeers-ghost",
+    "packages/httpeers-share/README.md": "docs/packages/httpeers-share",
+    "packages/httpeers-qr/README.md": "docs/packages/httpeers-qr",
+    "packages/httpeers-join/README.md": "docs/packages/httpeers-join",
+    "apps/relay/README.md": "docs/apps/relay",
+    "apps/sites/README.md": "docs/apps/sites",
+    "apps/session-shell/README.md": "docs/apps/session-shell",
+    "apps/hub/README.md": "docs/apps/hub",
+    "apps/llm-chat/README.md": "docs/apps/llm-chat",
+    "apps/demos/README.md": "docs/apps/demos"
+  },
+  "check": "lib/check.ts",
+  "redirects": {},
+  "analytics": {
+    "websiteId": "79ad2d58-04ac-44b6-9137-83fa548eb76b"
+  },
+  "privacy": "https://statewalker.com/privacy/"
+}

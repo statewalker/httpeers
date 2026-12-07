@@ -1,0 +1,50 @@
+/* A live example's transcript (lib/runner.ts): a dark pane of lines, each marked as a step (·),
+   an expected success (✓) or an expected refusal (✗), then the example's own markup. */
+.hp-run {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.hp-run-status {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+.hp-run-status--failed {
+  color: var(--destructive);
+}
+.hp-run-output {
+  list-style: none;
+  margin: 0;
+  padding: 1rem;
+  background: var(--code);
+  color: var(--code-foreground);
+  font-family: var(--sl-font-mono, ui-monospace, monospace);
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+.hp-run-output .hp-run-line {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hp-run-line--ok {
+  color: oklch(0.85 0.15 160);
+}
+.hp-run-line--refused {
+  color: oklch(0.85 0.14 80);
+}
+.hp-run-html {
+  border-top: 1px solid var(--border);
+  background: #fff;
+  padding: 1rem;
+}
+.hp-run-html svg {
+  display: block;
+  margin: 0 auto;
+  width: 12rem;
+  height: 12rem;
+}
