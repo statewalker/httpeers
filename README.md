@@ -34,7 +34,7 @@ apps/demos/            the demo sites: hub, app, images, proxy
 deploy/                the production compose stack, the Caddyfile, the ingress image
 deploy/llm-appliance/  hub + LiteLLM + Postgres + Traefik, locally or on the server
 tools/publish/         shell toolkit: publish sites by editing a folder
-site/                  the website (httpeers.com), with live examples of the libraries
+site/                  the website (httpeers.com, the statewalker site kit), with live examples
 docs/                  the security model
 .github/workflows/     CI, and one image workflow per deployable
 ```
@@ -115,8 +115,9 @@ appliance workflow watches all of `packages/**`, so any change there — a READM
 included — rebuilds and redeploys the hub. On a pull request, CI runs and the
 LLM appliance image is built without being pushed.
 
-The website (`site/`) is published the same way: `.github/workflows/site.yml`
-builds it, runs its live examples in Chromium and syncs it to the sites host
+The website (`site/`) is built by the statewalker site kit and published to the
+sites host by `.github/workflows/site.yml`, which runs `sw-site check` (every
+page, the live examples included, in Chromium) first
 ([`site/README.md`](site/README.md)).
 
 ## Why it is the way it is

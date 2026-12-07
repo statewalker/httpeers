@@ -179,7 +179,7 @@ location.reload();
 ### `MemberHandle.fetch` is the edge on both platforms
 
 A Node caller writes `member.fetch(...)`; a page writes
-`fetch(`${baseUrl}${peer}/x`)` and the ServiceWorker hands the request to the
+``fetch(`${baseUrl}${peer}/x`)`` and the ServiceWorker hands the request to the
 same handler. `baseUrl` is the browser-only extra.
 
 **The edge is a local ingress and strips the proven-peer header.** A page builds

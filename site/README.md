@@ -1,44 +1,49 @@
 # @statewalker/httpeers-site
 
-The httpeers website: what the mesh is for, how to use it, its architecture, the package
-reference and **live examples that run the libraries in the visitor's tab**. Astro, Tailwind CSS
-v4 and shadcn/ui tokens, on the same infrastructure as [cellb.dev](https://cellb.dev)'s site
-(statewalker/cellb.dev `site/`): a static build in `dist/`, published to the httpeers static-site
-host by `.github/workflows/site.yml`. Private: never published to npm.
+The httpeers website, at **https://httpeers.com**, built by the statewalker site kit,
+[`@statewalker/site-astro`](https://www.npmjs.com/package/@statewalker/site-astro) (`sw-site`:
+Astro and Starlight with Observable cells). It holds what the mesh is for, how to use it, its
+architecture, the security model, the guides, the packages' READMEs and **live examples that run
+the libraries in the visitor's tab**. `site.json` says what the site holds (the sidebar, and the
+repository's Markdown files it renders as pages); `content/` holds the pages written for the site,
+`design/` its look, `lib/` the code the cells import. Private: never published to npm.
 
 ```sh
-pnpm install                                              # at the repository root
-pnpm --filter "@statewalker/httpeers-site..." run build   # the libraries, then the site, into site/dist/
-pnpm --filter @statewalker/httpeers-site dev              # http://localhost:4321 (libraries built first)
-pnpm --filter @statewalker/httpeers-site check:links      # every internal href, src and #anchor of dist/ resolves
-pnpm --filter @statewalker/httpeers-site check:examples   # runs every live example of dist/ in Chromium
+pnpm install                                               # at the repository root
+pnpm --filter "@statewalker/httpeers-site^..." run build   # the packages the cells import (exports → dist/)
+npx -y -p @statewalker/site-astro@0.3.0 sw-site dev site   # serve with live reload
+npx -y -p @statewalker/site-astro@0.3.0 sw-site check site # build, then open every page in Chromium
+pnpm --filter @statewalker/httpeers-site typecheck         # lib/ type-checks
 ```
 
-The examples import the libraries as an application does, from their `dist/` (the packages'
-`exports`), so build the workspace packages before `dev` or after changing one.
+The packages' `exports` point at `dist/`, so build them before `dev` or `check`, and again after
+changing one. `check` builds the site into `dist/`, opens every page in Chromium (Playwright's:
+`npx playwright install chromium` once) and fails on a cell error, a console error, a broken link
+or `#anchor`, an accessibility finding (light and dark) or a page wider than a 360px phone.
 
-## Structure
+## What is where
 
-| path | purpose |
-| --- | --- |
-| `src/styles/global.css` | All design tokens (shadcn/ui variable contract), light + dark; teal (hue ≈ 195) with a blue secondary |
-| `src/components/` | Header, Footer, Logo, ThemeToggle, Icon, CodeBlock (Shiki + copy), MeshDiagram, ExampleRunner; `ui/` holds Button and Badge |
-| `src/layouts/` | `Base` (theme bootstrap, header/footer) and `Docs` (sidebar) |
-| `src/pages/` | Home, `/docs` (getting started), `/docs/architecture`, `/docs/access`, `/docs/membership`, `/docs/[...slug]` (the repository's Markdown), `/examples` and `/examples/<slug>` |
-| `src/examples/<slug>.ts` | The live examples: each exports `run(out)`, which the page runs in the tab and the browser check runs in Chromium |
-| `src/lib/examples.ts` | The list of live examples: title, summary, packages, what to look for, and the explanation sections it demonstrates (`concepts`, shown as "Concepts: read more") |
-| `src/lib/docs.ts` | Which repository Markdown files become which `/docs/…` pages; the sidebar and `docHref` read it. `relatedPages` lists the site's explanations shown under a rendered page, next to the live examples that import its package |
-| `scripts/compress.mjs` | After `astro build`: `dist/.site/config.json` (the host's options) and `.br`/`.gz` copies of text files |
-| `scripts/check-links.mjs` | Reads every page of `dist/`; fails on an internal `href` or `src` that names no built file (`/a` and `/a/` both mean `a/index.html`) or a `#fragment` with no matching `id` on its page. External URLs are not fetched |
-| `scripts/check-examples.mjs` | Serves `dist/`, opens every example page in Chromium, presses Run, fails on a failed run or a page error |
-| `scripts/setup-publish-secrets.sh` | Creates the publishing credentials and sets them on the repository (Publishing, below) |
+```
+site.json              title, sidebar, `files` (the repository Markdown rendered as pages),
+                       statistics and the privacy link
+content/index.md       home (a landing page: the hero comes from its front matter)
+content/docs/          getting started, architecture, access control, joining a mesh
+content/examples/      the live examples: one page each, plus the overview with the deployed demos
+design/                the site's look, a Starlight plugin over the kit's base design (below)
+lib/examples/<slug>.ts the live examples: each exports run(out), and throws (expect) when what it
+                       demonstrates did not happen
+lib/runner.ts          runs an example in the page and shows its transcript (lib/example.css)
+lib/check.ts           the site's own part of `sw-site check` (known findings; none today)
+public/favicon.svg     the three-peer mark
+```
 
 ## Live examples
 
-Each example is one TypeScript module in `src/examples/`. Its page shows that module's source
-(imported `?raw`) and its Run button loads the same module, so the code shown is the code run.
-They join peers with `pairedLinks` from `@statewalker/httpeers-bridge/ports` (MessagePorts)
-instead of libp2p, so they need no relay and send nothing over the network:
+Each example is one TypeScript module in `lib/examples/`. Its page holds a `run` cell that calls
+`runExample(run)` from `lib/runner.ts` when the reader presses **Run**, and the module's source in
+a fence with `src="site/lib/examples/<slug>.ts"`, so the code shown is the code run. They join
+peers with `pairedLinks` from `@statewalker/httpeers-bridge/ports` (MessagePorts) instead of
+libp2p, so they need no relay and send nothing over the network:
 
 | Example | Shows |
 | --- | --- |
@@ -48,61 +53,64 @@ instead of libp2p, so they need no relay and send nothing over the network:
 | `app-grants` | An application's own Biscuit, sent in `Authorization`: Bob's app grants Alice a right, Alice narrows it for Carol, Bob binds it to the proven caller; refused for the removed right, in Alice's hands, tampered, or without membership |
 | `hub-invitation` | `createHub` in the tab, an invitation as a QR code, redeemed once over the hub's `/.well-known/invite`, refused on replay, then the mesh view with the token |
 
-An example throws (`expect` in `src/examples/output.ts`) when what it demonstrates did not happen,
-which is what makes `check:examples` a test. To add one, write `src/examples/<slug>.ts` and add it
-to `src/lib/examples.ts`, with its `concepts` pointing at the sections that explain it (anchors are
-checked by `check:links`).
+An example throws (`expect` in `lib/examples/output.ts`) when what it demonstrates did not happen.
+The cell rethrows it after showing the transcript, so the page's cell fails and `sw-site check`
+fails with it (`/examples/<slug>/ cell: content/examples/<slug>.md:16: Error: unexpected: …`).
+`sw-site check` presses each page's Run button itself. To add an example, write
+`lib/examples/<slug>.ts`, copy a page of `content/examples/`, and add it to `site.json` `nav` and
+to the cards of `content/examples/index.md` and `content/index.md`.
 
-The deployed demos (hub, images, app and proxy on `*.httpeers.net`, `apps/demos`) form a real
-mesh over the relay; `/examples` links to them and says how to try them.
+The deployed demos (hub, images, app and proxy on `*.httpeers.net`, `apps/demos`) form a real mesh
+over the relay; `/examples/` links to them and says how to try them.
 
-## Content map
+## The repository's Markdown
 
-| Page | Source |
-| --- | --- |
-| Home | the root README (what it is, the libraries, why it is the way it is), `docs/security-model.md` §7 and §9 |
-| `/docs` (getting started) | the packages' READMEs: `httpeers-bridge`, `httpeers-libp2p`, `httpeers-member` |
-| `/docs/architecture` | `httpeers-core`, `httpeers-member` and `httpeers-access` READMEs, `docs/security-model.md` §1 and §4, `apps/*/README.md` |
-| `/docs/access` | `httpeers-access` (`tokens.ts`, `rules.ts`, `revocation.ts`, `binding.ts`) and `webrun-biscuit` sources and READMEs; what is not implemented is listed there |
-| `/docs/membership` | `httpeers-hub` (`endpoints.ts`, `hub-state.ts`) and its README, `httpeers-member`'s join blob, `httpeers-join` |
-| `/docs/security`, `/docs/deploy`, `/docs/publish` | `docs/security-model.md`, `deploy/README.md`, `tools/publish/README.md`, rendered at build time |
-| `/docs/packages/<name>`, `/docs/apps/<name>` | each package's and app's own README, rendered at build time |
+The root README is `/docs/overview/`, `docs/security-model.md` is `/docs/security/`,
+`deploy/README.md` and `tools/publish/README.md` are `/docs/deploy/` and `/docs/publish/`, and
+each package's and app's README is `/docs/packages/<dir>/` or `/docs/apps/<dir>/`. `site.json`
+`files` maps each file to its page; the kit rewrites relative links between them (a rendered file
+goes to its page, anything else to GitHub), so the same file reads on GitHub and on the site. To
+publish another file, add it to `files` and `nav`, and to the `paths` of
+`.github/workflows/site.yml` if none covers it.
 
-The repository's Markdown is rendered as it is (`src/content.config.ts` loads it as the `repo`
-collection), so the same file reads on GitHub and on the site and nothing drifts.
-`src/lib/rehype-repo-links.ts` rewrites relative links at build time: a link to a rendered file
-goes to its page, any other file to GitHub. To publish another file, add it to `src/lib/docs.ts`,
-and to the `paths` filters of `.github/workflows/site.yml` if no filter covers it yet.
+`${…}` in such a file's prose is an inline cell: write code holding it in double backticks
+(``` ``fetch(`${base}/x`)`` ```), as on GitHub.
+
+## Design
+
+`design/index.ts` is a Starlight plugin: the kit's `baseDesign` (Tailwind v4, the shadcn/ui token
+contract, the light and dark themes) with this site's tokens (`design/tokens.css`: teal, hue about
+195, with a blue secondary, as the Astro site had them), Inter and JetBrains Mono, dark code
+blocks, the three-peer mark and a top bar with the main links (`components/SiteTitle.astro`), a
+grid hero with a gradient headline (`components/Hero.astro`) and a footer in columns with the
+privacy link (`components/Footer.astro`). The words the chrome shows are in `design/config.ts`.
+`design/theme.css` holds the component styles and the classes the content's HTML uses (`hp-cards`,
+`hp-card`, `hp-steps`, `hp-eyebrow`, `hp-band`, the mesh figure). The design reads no content.
+Edit `:root` and `.dark` in `tokens.css` to re-skin.
+
+## Old URLs
+
+The site keeps the Astro site's URLs (`/docs/`, `/docs/architecture/`, `/docs/access/`,
+`/docs/membership/`, `/docs/security/`, `/docs/deploy/`, `/docs/publish/`,
+`/docs/packages/<dir>/`, `/docs/apps/<dir>/`, `/examples/`, `/examples/<slug>/`), so no redirect
+is needed; the host serves `/a` and `/a/` alike. A page that moves gets a line in `site.json`
+`redirects`.
 
 ## Publishing
 
-`.github/workflows/site.yml` builds the site and runs its live examples in Chromium on every pull
-request that touches it (or the libraries and READMEs it renders), and publishes it from `main` to
-the httpeers static-site host (`apps/sites`), exactly as cellb.dev's site is published. A site
-there is a first-level prefix of the `sites` bucket on `https://s3.httpeers.net`, named after its
-domain; the workflow runs `rclone sync site/dist httpeers:sites/<domain>`, inside that prefix only,
-and the host serves it at once (old files for up to 60 s).
+`.github/workflows/site.yml` calls statewalker/statewalker-ci's `site.yml`, as every kit site
+does: it builds and checks the site on every pull request that touches it (or the packages and
+Markdown files it renders) and publishes the preview to `pr-<number>-httpeers.httpeers.net`, and it
+publishes `main` (and a weekly run) to `httpeers.com`. A site on the httpeers host
+(`apps/sites`) is a first-level prefix of the `sites` bucket on `https://s3.httpeers.net`, named
+after its domain. The keys are environment secrets, `SITES_S3_ACCESS_KEY_ID` and
+`SITES_S3_SECRET_ACCESS_KEY`, of the repository's `site-publish` environment (writes under
+`httpeers.com/` only) and `site-preview` (writes under `pr-*` only), created by
+statewalker-root's `tools/site-keys.mjs`. Without them the site is built and checked, and the
+publish job warns that it skipped.
 
-Setup, once (repository → Settings → Secrets and variables → Actions):
-
-| Kind | Name | Value |
-| --- | --- | --- |
-| secret | `HTTPEERS_S3_ACCESS_KEY_ID`, `HTTPEERS_S3_SECRET_ACCESS_KEY` | credentials that can write the site's prefix in the `sites` bucket |
-| variable | `SITE_DOMAIN` | optional; `httpeers.com` when unset |
-
-Use credentials of their own, not the pair in `/opt/httpeers/.env` on the server: that pair is
-RustFS's own (`tools/publish/README.md`) and can rewrite or delete every site in the bucket. A
-RustFS user whose policy allows `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` and
-`s3:ListBucket` on `sites/httpeers.com/*` only is what this workflow needs.
-
-`site/scripts/setup-publish-secrets.sh` does all of it: it reads the root pair over ssh
-(`HTTPEERS_SSH` to change the host), creates or re-keys that user (`httpeers-site`) with RustFS's
-own client (`rc admin`, in a `rustfs/rc` container), checks the new pair can write and delete
-under `sites/<domain>/.site/`, and sets the two secrets and `SITE_DOMAIN` with `gh`. Running it
-again rotates the key.
-
-Without the secrets the workflow builds and checks the site and notes that it did not publish.
-Run it by hand with "Run workflow" (`workflow_dispatch`).
+Statistics: Umami at `stats.statewalker.com` (`site.json` `analytics`), cookieless; every footer
+links https://statewalker.com/privacy/. Previews get no statistics and `noindex`.
 
 ### Why httpeers.com needs its own DNS records and Caddy block
 
@@ -130,8 +138,9 @@ To go live, in order:
    and it sends visitors to Gandi's own forwarding service. Check with
    `dig +short httpeers.com www.httpeers.org`.
 2. Deploy `deploy/Caddyfile` as `deploy/README.md` says ("After any change to the Caddyfile").
-3. Run `site/scripts/setup-publish-secrets.sh` (the defaults are `httpeers.com`), then run the
-   workflow ("Run workflow").
+3. Create the `site-publish` keys (statewalker-root:
+   `node tools/site-keys.mjs statewalker/httpeers --domain httpeers.com --preview-name httpeers`),
+   then run the workflow (`gh workflow run site.yml -R statewalker/httpeers --ref main`).
 4. Check the result: `curl -sI https://httpeers.com/` answers `200`, and
    `curl -sI https://httpeers.org/x` answers `301` with `location: https://httpeers.com/x`.
 

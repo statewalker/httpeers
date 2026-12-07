@@ -1,0 +1,28 @@
+---
+// Starlight's own footer (edit link, pagination), then the old site's footer: the mark, a line
+// about the project, and its columns. The privacy link the site standard asks for, when the site
+// names one (site.json `privacy`), since this replaces the kit's footer.
+import Default from "@astrojs/starlight/components/Footer.astro";
+import { footer as columns } from "../config.ts";
+import Logo from "./Logo.astro";
+
+const privacy = process.env.SITE_PRIVACY;
+---
+<Default {...Astro.props}><slot /></Default>
+<div class="hp-footer">
+  <div class="hp-footer-about">
+    <Logo />
+    <p>
+      A peer-to-peer mesh where everything is a <code>fetch()</code>: Node processes and browser
+      pages serve HTTP to each other over libp2p. Part of the <a href="https://github.com/statewalker" class="hp-footer-strong">statewalker</a> projects.
+    </p>
+    {privacy && <p><a href={privacy}>Privacy</a></p>}
+  </div>
+  {columns.map((c) => (
+    <div class="hp-footer-col">
+      <p class="hp-footer-title">{c.title}</p>
+      {c.text && <p>{c.text}</p>}
+      {c.links && <ul>{c.links.map((l) => <li><a href={l.link}>{l.label}</a></li>)}</ul>}
+    </div>
+  ))}
+</div>
