@@ -32,10 +32,18 @@ import { createMounts, createPeerRouter, lookupPeer } from "@statewalker/httpeer
 const mounts = createMounts();
 mounts.provide("/hello", async (req) => new Response(`hello, ${String(lookupPeer(req))}`));
 
-const [linkA, linkB] = pairedLinks(alice, bob);   // two peer ids, joined over MessageChannel
+// Any two peer ids: pairedLinks asserts them, libp2p would prove them.
+const alice = `12D3KooW${"A".repeat(44)}`;
+const bob = `12D3KooW${"B".repeat(44)}`;
+
+const [linkA, linkB] = pairedLinks(alice, bob); // joined over MessageChannel
 const stop = await serveFetchOverLink({
   link: linkB,
-  dispatch: createPeerRouter({ selfPeerId: bob, mounts, remote: async () => new Response(null, { status: 403 }) }),
+  dispatch: createPeerRouter({
+    selfPeerId: bob,
+    mounts,
+    remote: async () => new Response(null, { status: 403 }),
+  }),
 });
 
 const call = createRemoteOverLink({ link: linkA });
@@ -63,7 +71,8 @@ const node = await createNode({
   listen: ["/ip4/0.0.0.0/tcp/0"],
 });
 const mounts = createMounts();
-const peer = await servePeer({ node, mounts, access: guard }); // guard: e.g. withAccess(...)
+// guard: e.g. withAccess(...), see the access control page
+const peer = await servePeer({ node, mounts, access: guard });
 
 const res = await peer.call(otherPeerId, new Request("http://peer.local/hello"));
 ```
@@ -123,12 +132,12 @@ Who may call what is decided by each target peer, with Biscuit tokens and a Data
 Browser peers cannot accept inbound connections, so they reserve a slot on a circuit relay.
 httpeers runs one at `relay.httpeers.net`, with a static-site host for `*.httpeers.net` and the
 session shell for `*.p.httpeers.net`. Each is a container image built from `apps/`; the
-[deployment runbook](/docs/deploy/) describes the production host, and the
+[deployment runbook](/docs/deploy/) describes the production host, httpeers.net, and the
 [relay's README](/docs/apps/relay/) how to run one on your machine.
 
 ## From source
 
-Node 24 and pnpm 10 through corepack:
+Node 22 or newer (CI uses 24) and pnpm 10 through corepack:
 
 ```sh title="terminal"
 corepack enable

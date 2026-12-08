@@ -1,4 +1,4 @@
-# httpeers
+# httpeers: repository overview
 
 ## What it is
 
@@ -15,10 +15,7 @@ edge. This repository holds both halves:
   the S3 storage behind them (`s3.httpeers.net`), the ingress, the Node hub
   daemon with its LLM appliance, the LLM chat and the demo pages.
 
-**Before building on it, read [`docs/security-model.md`](docs/security-model.md).**
-The mesh mounts every peer's HTTP surface into your own origin and calls it
-with your identity automatically, so *data* crosses that boundary safely but
-*code* does not. That document defines the valid uses and the ones to avoid.
+**Read the [security model](docs/security-model.md) before building on it.**
 
 ## Layout
 
@@ -26,7 +23,7 @@ with your identity automatically, so *data* crosses that boundary safely but
 packages/              the libraries (below)
 apps/relay/            the circuit relay, and its image
 apps/sites/            the static-site host: one site per storage prefix, and its image
-apps/session-shell/    the empty session every <name>.p.httpeers.net serves
+apps/session-shell/    the empty session every <random>.p.httpeers.net serves
 apps/hub/              the Node hub daemon (identity, rules, service modules, admin UI), and its image
 apps/appliance-prepare/ hardware probe and config generator for the local-model LLM appliance
 apps/llm-chat/         the chat page: standalone (index.html) or over the mesh (mesh.html)
@@ -49,17 +46,17 @@ is.
 | Package | npm | What it is |
 |---|---|---|
 | [`httpeers-core`](packages/httpeers-core) | [`@statewalker/httpeers-core`](https://www.npmjs.com/package/@statewalker/httpeers-core) | the handler contract, the mount router, the identity and token headers; no dependencies |
-| [`httpeers-access`](packages/httpeers-access) | [`@statewalker/httpeers-access`](https://www.npmjs.com/package/@statewalker/httpeers-access) | who is calling, and may they: Biscuit tokens, Datalog policy, revocation, one middleware; no libp2p |
 | [`httpeers-person`](packages/httpeers-person) | [`@statewalker/httpeers-person`](https://www.npmjs.com/package/@statewalker/httpeers-person) | person keys, the statements they sign, and the link code; no dependencies |
-| [`httpeers-bridge`](packages/httpeers-bridge) | [`@statewalker/httpeers-bridge`](https://www.npmjs.com/package/@statewalker/httpeers-bridge) | fetch over a duplex, both directions, with no transport in it; `./ports` runs a mesh over `MessageChannel` |
-| [`httpeers-libp2p`](packages/httpeers-libp2p) | [`@statewalker/httpeers-libp2p`](https://www.npmjs.com/package/@statewalker/httpeers-libp2p) | the transport: nodes, identity, relay reservations, `servePeer` |
-| [`httpeers-hub`](packages/httpeers-hub) | [`@statewalker/httpeers-hub`](https://www.npmjs.com/package/@statewalker/httpeers-hub) | invitations, membership tokens and the registries; no transport, so a hub can run in a tab |
-| [`httpeers-member`](packages/httpeers-member) | [`@statewalker/httpeers-member`](https://www.npmjs.com/package/@statewalker/httpeers-member) | everything a participant does: `startMember`, the session, the edge, the gateway |
-| [`httpeers-ghost`](packages/httpeers-ghost) | [`@statewalker/httpeers-ghost`](https://www.npmjs.com/package/@statewalker/httpeers-ghost) | a remote peer's app rendered as a page that can reach only that peer |
+| [`webrun-biscuit`](packages/webrun-biscuit) | [`@statewalker/webrun-biscuit`](https://www.npmjs.com/package/@statewalker/webrun-biscuit) | Biscuit tokens in pure TypeScript: codec, signatures, Datalog, authorizer |
 | [`httpeers-qr`](packages/httpeers-qr) | [`@statewalker/httpeers-qr`](https://www.npmjs.com/package/@statewalker/httpeers-qr) | invitations as QR: pure encode/decode, plus a browser camera scanner |
+| [`httpeers-access`](packages/httpeers-access) | [`@statewalker/httpeers-access`](https://www.npmjs.com/package/@statewalker/httpeers-access) | who is calling, and may they: Biscuit tokens, Datalog policy, revocation, one middleware; no libp2p |
+| [`httpeers-bridge`](packages/httpeers-bridge) | [`@statewalker/httpeers-bridge`](https://www.npmjs.com/package/@statewalker/httpeers-bridge) | fetch over a duplex, both directions, with no transport in it; `./ports` runs a mesh over `MessageChannel` |
+| [`httpeers-ghost`](packages/httpeers-ghost) | [`@statewalker/httpeers-ghost`](https://www.npmjs.com/package/@statewalker/httpeers-ghost) | a remote peer's app rendered as a page that can reach only that peer |
+| [`httpeers-hub`](packages/httpeers-hub) | [`@statewalker/httpeers-hub`](https://www.npmjs.com/package/@statewalker/httpeers-hub) | invitations, membership tokens and the registries; no transport, so a hub can run in a tab |
+| [`httpeers-libp2p`](packages/httpeers-libp2p) | [`@statewalker/httpeers-libp2p`](https://www.npmjs.com/package/@statewalker/httpeers-libp2p) | the transport: nodes, identity, relay reservations, `servePeer` |
+| [`httpeers-member`](packages/httpeers-member) | [`@statewalker/httpeers-member`](https://www.npmjs.com/package/@statewalker/httpeers-member) | everything a participant does: `startMember`, the session, the edge, the gateway |
 | [`httpeers-join`](packages/httpeers-join) | [`@statewalker/httpeers-join`](https://www.npmjs.com/package/@statewalker/httpeers-join) | the join-the-mesh widget every page shares, in plain DOM |
 | [`httpeers-share`](packages/httpeers-share) | [`@statewalker/httpeers-share`](https://www.npmjs.com/package/@statewalker/httpeers-share) | sharing an HTTP service with a mesh's members: upstream kinds, policy, probe, service table, invite links, WebSockets over the mesh; `./bridge` is PeerShare's loopback Bridge |
-| [`webrun-biscuit`](packages/webrun-biscuit) | [`@statewalker/webrun-biscuit`](https://www.npmjs.com/package/@statewalker/webrun-biscuit) | Biscuit tokens in pure TypeScript: codec, signatures, Datalog, authorizer |
 | [`httpeers-conformance`](packages/httpeers-conformance) | private | every entry point resolved and imported as a dependent sees it, and one real mesh |
 | [`httpeers-browser-conformance`](packages/httpeers-browser-conformance) | private | what only a real browser can answer: the ServiceWorker edge, reset, reloads |
 
@@ -72,7 +69,7 @@ Other `@statewalker/*` packages used here come from npm: `webrun-streams`,
 
 ## How to run it
 
-Requirements: **Node 24** and **pnpm 10** through corepack (the version is
+Requirements: **Node 22 or newer** (CI uses 24) and **pnpm 10** through corepack (the version is
 pinned in `package.json`'s `packageManager`).
 
 1. `corepack enable`
@@ -101,8 +98,8 @@ Each app's README says how to run it: [relay](apps/relay/README.md),
 ### Deployment: merging to `main` publishes images
 
 [`deploy/README.md`](deploy/README.md) is the runbook for the production host:
-four containers (Caddy, relay, sites, RustFS) behind a wildcard DNS record and
-wildcard certificates, so publishing a new subdomain changes nothing there.
+Caddy, the relay, the sites host, RustFS and a STUN server, behind a wildcard
+DNS record and wildcard certificates, so publishing a new subdomain changes nothing there.
 The LLM appliance is a separate stack, described in
 [`deploy/llm-appliance/README.md`](deploy/llm-appliance/README.md).
 

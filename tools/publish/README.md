@@ -3,7 +3,7 @@
 ## What it is
 
 A site is a **first-level prefix in the `sites` bucket, named after its full domain**. The server
-lowercases the `Host` header, strips the port, and looks up exactly that string as a prefix — so
+lowercases the `Host` header, strips the port, and looks up exactly that string as a prefix, so
 publishing is writing files, and nothing else brings a site online: no DNS record, no
 certificate, no Caddy edit, no restart.
 
@@ -24,7 +24,7 @@ everything by accident.
 
 Two ways to do it:
 
-| | |
+| Mode | What happens |
 |---|---|
 | **Sync mode** (default) | you edit the tree, then run `httpeers-publish`. The tree is the source of truth; the publish is a reviewed, confirmed step. |
 | **Live mode** | the tree *is* the bucket. No publish step, no confirmation, no undo. Needs FUSE (Linux) or docker and `mount.nfs` (macOS, or `--nfs`). |
@@ -59,7 +59,7 @@ cd tools/publish
 cp publish.env.example publish.env
 ```
 
-Fill in the two credentials. They exist in exactly one place — `/opt/httpeers/.env` on the
+Fill in the two credentials. They exist in exactly one place: `/opt/httpeers/.env` on the
 server, mode 600, generated there with `openssl rand`, never copied anywhere:
 
 ```sh
@@ -82,7 +82,7 @@ and the script exits non-zero. Everything live mode needs is a system-wide chang
 also somebody's workstation, and the difference between *a tool told me to run this* and *a tool
 ran this* is the entire reason it is safe to run a publishing script.
 
-It checks **both transports and fails only if neither can mount** — demanding the NFS client on
+It checks **both transports and fails only if neither can mount**: demanding the NFS client on
 a machine that will mount over FUSE would be a check that fails while the tool works. Each
 unusable transport is reported with what it is missing, and the transport you get by default is
 named:
@@ -104,7 +104,7 @@ force_path_style = true
 ```
 
 `force_path_style` is not optional. With virtual-host addressing rclone resolves
-`sites.s3.httpeers.net`, which does not exist — and the failure surfaces as a DNS error rather
+`sites.s3.httpeers.net`, which does not exist, and the failure surfaces as a DNS error rather
 than as a configuration one.
 
 If a remote of that name already exists, `httpeers-setup` refuses to overwrite it and tells you
@@ -116,7 +116,7 @@ to pick another name with `HTTPEERS_RCLONE_REMOTE`.
 ./bin/httpeers-status                        # what differs
 ./bin/httpeers-publish --dry-run             # the diff, writing nothing
 ./bin/httpeers-publish                       # publish, with the confirmation gate
-./bin/httpeers-publish --site abc.httpeers.net   # one site only — the safest form
+./bin/httpeers-publish --site abc.httpeers.net   # one site only: the safest form
 ./bin/httpeers-publish --delete-site abc.httpeers.net
 ```
 
@@ -128,7 +128,7 @@ echo '<h1>hello</h1>' > sites/abc.httpeers.net/index.html
 ./bin/httpeers-publish --site abc.httpeers.net
 ```
 
-Removing one — say so, rather than inferring it from an absence:
+Removing one: say so, rather than inferring it from an absence:
 
 ```sh
 ./bin/httpeers-publish --delete-site abc.httpeers.net
@@ -155,7 +155,7 @@ The bucket is mounted locally, so the folder *is* the bucket and there is no pub
 ### The publish is guarded, because the dangerous command is the correct one
 
 `rclone sync` is `rsync --delete`. Run at the top of the bucket it removes every prefix the local
-tree does not contain — and a prefix is a whole site. The bucket is a **serving copy with no
+tree does not contain, and a prefix is a whole site. The bucket is a **serving copy with no
 backup**, so the dangerous command is not a typo. It is the *correct* command run
 against a tree that is merely incomplete: a fresh clone before the content is in place, a
 half-finished checkout, a `cd` into the wrong directory. Each of those looks exactly like a
@@ -166,12 +166,12 @@ So every publish, in order:
 1. **Guards the tree.** No site directories → refuse. A directory whose name is not a valid
    hostname → refuse the whole publish, not just that directory. A loose file at the top level →
    refuse. These run before anything is listed remotely.
-2. **Computes and prints the diff** — added / changed / **DELETED**, and separately the list of
+2. **Computes and prints the diff**: added / changed / **DELETED**, and separately the list of
    whole sites that would disappear.
 3. **Cross-checks against `rclone sync --dry-run`.** If rclone plans *more* deletions than the
    diff accounted for, the run aborts: the confirmation you were about to give would have been
    based on an understated list.
-4. **Requires a typed confirmation for any deletion** — `yes` for files, `DELETE` when a whole
+4. **Requires a typed confirmation for any deletion**: `yes` for files, `DELETE` when a whole
    site is at stake. A run with no terminal refuses outright unless `--yes` was passed, so a
    pipe, a cron job or a CI step cannot delete by default.
 
@@ -183,14 +183,14 @@ refusal.** Those have no override at all. Removing the last site is done by nami
 The delete set is computed from two `rclone lsf` listings, not by parsing `rclone sync
 --dry-run`, for two reasons that are both about trusting the answer:
 
-- `rclone check` signals "differences found" with exit status 1 — which is also rclone's status
+- `rclone check` signals "differences found" with exit status 1, which is also rclone's status
   for a usage error. A guard that cannot tell "nothing to delete" from "the command was wrong" is
   not a guard.
 - The dry-run's delete lines are human-facing `NOTICE` text. If that wording ever changes, a
   parser silently counts zero deletions: it fails *open*, in the direction that loses data.
 
 `lsf` fails closed instead. Status 0 means the listing is complete; 3 means the prefix does not
-exist yet (nothing to delete); anything else aborts the run. The dry-run is still executed — as
+exist yet (nothing to delete); anything else aborts the run. The dry-run is still executed, as
 the cross-check in step 3, where it can only ever make the run *more* cautious.
 
 One honest limitation: the **changed** count compares sizes only, while rclone's sync compares
@@ -200,7 +200,7 @@ one a guard may not get wrong.
 
 ### Top-level dot entries are filtered on both sides
 
-Top-level dot entries are excluded from **both** sides — `.git`, `.DS_Store`, a stray
+Top-level dot entries are excluded from **both** sides: `.git`, `.DS_Store`, a stray
 `publish.env` dropped in the tree. rclone filters apply to the destination listing too, so an
 excluded key is also protected from deletion. Only the *first* level is filtered:
 `abc.httpeers.net/.site/config.json` is per-site configuration and publishes normally.
@@ -208,13 +208,13 @@ excluded key is also protected from deletion. Only the *first* level is filtered
 ### A site name must be a host name the server would accept
 
 A directory name must be what the server would accept as a `Host`: lowercase labels of
-`[a-z0-9-]`, no leading or trailing `-`, each label at most 63 characters, 253 overall — the same
+`[a-z0-9-]`, no leading or trailing `-`, each label at most 63 characters, 253 overall, the same
 shape as `siteFromHost()` in `apps/sites/src/host.ts`. A name outside that could never be served,
 so uploading it would only hide the mistake.
 
 **One extra rule is ours, not the server's: at least one dot.** `siteFromHost()` accepts a single
 label, but no browser sends `Host: dist`. A dotless directory at the top of the tree is
-overwhelmingly a build output or a scratch folder in the wrong place — and treating it as a site
+overwhelmingly a build output or a scratch folder in the wrong place, and treating it as a site
 would both publish it and make a wiped checkout look populated to the empty-tree guard.
 
 ### Removing a whole site must be named
@@ -226,7 +226,7 @@ non-interactive run. Interactively it will, after you type `DELETE` at the promp
 sites, and that split is deliberate:
 
 > The empty-tree refusal catches a tree with nothing in it. It does not catch the realistic
-> accident — a **partially** populated tree, from a sparse checkout, an interrupted clone, or a
+> accident: a **partially** populated tree, from a sparse checkout, an interrupted clone, or a
 > CI job pointed one directory too deep. Such a tree looks healthy, passes every other guard,
 > and takes every site it does not happen to contain with it: with six sites in the bucket and
 > one in the tree, a `--yes` that covered sites would delete five.
@@ -249,15 +249,15 @@ The empty-tree refusal outranks both flags together and has no override.
 ### Live mode has two transports, and the default depends on the platform
 
 Both mount the bucket so the folder *is* the bucket. They differ in what they
-need, not in what they do — the cache and directory-cache settings are the same
+need, not in what they do: the cache and directory-cache settings are the same
 either way, so a file behaves identically whichever is mounted.
 
-| | needs | root? | default on |
+| Transport | Needs | Root? | Default on |
 |---|---|---|---|
 | **FUSE** (`--fuse`) | `rclone mount` on this host, `fusermount` | no | Linux |
 | **NFS** (`--nfs`) | docker, `mount.nfs` | yes, or `--sudo` | macOS |
 
-**macOS gets NFS because FUSE there means macFUSE** — a kernel extension that
+**macOS gets NFS because FUSE there means macFUSE**, a kernel extension that
 has to be installed and approved by hand in System Settings. `--fuse` on macOS
 is refused with that reason rather than failing later inside rclone.
 
@@ -275,11 +275,11 @@ lists the remote first and refuses, naming `httpeers-setup` as the fix.
 
 ### NFS needs docker and the host's NFS client
 
-None of this applies to FUSE — it needs neither docker nor root, which is why it is the Linux
+None of this applies to FUSE: it needs neither docker nor root, which is why it is the Linux
 default. Read on only if you are mounting with `--nfs`, or you are on macOS where it is the only
 option.
 
-The NFS **server** is a container, so the host does not need a modern `rclone` for it — see
+The NFS **server** is a container, so the host does not need a modern `rclone` for it: see
 *The server is a container* below. The host still needs two things, and `httpeers-mount --nfs`
 refuses and starts nothing until both are there:
 
@@ -320,7 +320,7 @@ to `0.0.0.0`.
 
 ### Two flags that are not tuning
 
-- **`--vfs-cache-mode=writes`** — without it `serve nfs` is read-only and every write to the
+- **`--vfs-cache-mode=writes`**: without it `serve nfs` is read-only and every write to the
   mount is refused. The whole premise of live mode is a writable folder, so this is load-bearing.
 - **`down`, never `down -v`** on stopping. The VFS cache volume holds writes that have not
   reached the bucket yet; rclone flushes them on a clean stop, and discarding the volume loses
@@ -342,18 +342,18 @@ into this directory. They come from `publish.env`, which is gitignored.
   a file is in it.
 - **A re-published file can take a minute to appear.** It can take up to `SITES_CACHE_TTL_MS` (default 60 s) to appear. Resolutions
   are cached in the `sites` app and there is no publish hook to invalidate on. A
-  *newly created* site appears immediately — nothing negative was cached for it yet. Set the TTL
+  *newly created* site appears immediately: nothing negative was cached for it yet. Set the TTL
   to `0` on the server while iterating.
 
 ## Reference
 
 ### Exit statuses
 
-| | `httpeers-status` | `httpeers-publish` |
+| Exit status | `httpeers-status` | `httpeers-publish` |
 |---|---|---|
 | `0` | in sync | done |
 | `1` | additions/changes pending | refused, or not confirmed |
-| `2` | a deletion is pending | — |
+| `2` | a deletion is pending | (none) |
 
 `httpeers-status --porcelain` prints one `A`/`M`/`D` line per differing path, plus `S <name>` for
 each whole site that would disappear.
@@ -370,7 +370,7 @@ the diff and the actual `rclone sync` are all real; only the destination is fake
 
 They prove, among other things: a new local directory becomes a new remote prefix; deleting one
 removes the prefix *only* after confirmation (and `yes` is not an accepted answer when a whole
-site is at stake — `DELETE` is); an empty tree is refused, and `--yes` does not bypass that; a
+site is at stake; `DELETE` is); an empty tree is refused, and `--yes` does not bypass that; a
 tree holding only dot entries counts as empty; an invalid hostname refuses the *whole* publish;
 `--dry-run` writes nothing even with `--yes`; a destination that cannot be listed aborts instead
 of reading as empty.
@@ -378,9 +378,9 @@ of reading as empty.
 ### What the tests do not cover
 
 - **S3 semantics.** The fake bucket is a POSIX directory. It has real directories, exact
-  modification times, and no eventual consistency — S3 has none of those. In particular, the
+  modification times, and no eventual consistency; S3 has none of those. In particular, the
   "empty directory is not a site" behaviour above cannot be exercised locally.
-- **NFS mounting.** Never exercised — it needs root and a container, and a test that mounts a
+- **NFS mounting.** Never exercised: it needs root and a container, and a test that mounts a
   real bucket can delete a real site. Only the negative path is tested: `httpeers-mount --nfs`
   refuses without docker and starts nothing.
 
@@ -392,7 +392,7 @@ of reading as empty.
   It does not catch everything in that path. `rclone mount --daemon` exits 0 when the child
   process starts, not when the kernel has the mount; `httpeers-mount` therefore waits for the
   mount to appear before reporting success. Removing that wait still passes this test five runs
-  out of five — the window is too small to catch from here. The wait is there because reporting a
+  out of five: the window is too small to catch from here. The wait is there because reporting a
   mount that does not exist yet is wrong, not because a test enforces it.
 
   `resolve_transport` is a pure function, so both platforms' defaults and the macOS refusal are

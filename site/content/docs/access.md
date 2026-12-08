@@ -26,7 +26,8 @@ recovered from it, and its tokens are refused (`issuer-not-ed25519`).
 ```ts title="hub side: @statewalker/httpeers-access/issuer"
 import { generateSigner, mintToken } from "@statewalker/httpeers-access/issuer";
 
-const hub = await generateSigner();          // hub.mesh is the hub's peer id: the mesh's name
+// hub.mesh is the hub's peer id: the mesh's name
+const hub = await generateSigner();
 const token = await mintToken({
   signer: hub,
   sub: alicePeerId,                          // the member the token is for
@@ -82,6 +83,7 @@ denies rather than stalling the peer.
 
 ```ts title="a peer's guard"
 import { access, ruleSet, withAccess } from "@statewalker/httpeers-access";
+import { ANONYMOUS, lookupPeer } from "@statewalker/httpeers-core";
 
 const rules = ruleSet({
   version: 1,
@@ -110,8 +112,8 @@ no default one. `ruleSet()` refuses to build a policy that could never match (a 
 asserts, a capability no rule derives) and lists every problem, because a policy that silently
 denies everyone looks exactly like one that works. A request with no token, or one the caller can
 fix by presenting a fresh token over the right connection (`expired`, `malformed-token`,
-`peer-binding`), is a `401`; every other refusal, a valid token without the capability included,
-is a `403`.
+`peer-binding`), is a `401`. Every other refusal is a `403`, including a valid token that lacks
+the capability.
 
 The token travels in `x-httpeers-token`, never in `Authorization`, which stays the application's
 ([the two headers](/docs/architecture/#headers)).
@@ -123,8 +125,8 @@ The token travels in `x-httpeers-token`, never in `Authorization`, which stays t
 Biscuit lets whoever holds a token append a block, signed with a key that travels inside the
 token, without the hub. `webrun-biscuit` implements it (`Biscuit.attenuate`, and `seal()` to
 forbid further blocks). An appended block can add **checks**, and every check of every block must
-pass. It cannot add **rights**: a check in the authority block, and the claims `verifyToken`
-reads back, see only authority and verifier facts, so an appended `role("admin")` or
+pass. It cannot add **rights**. The authority block's checks, and the claims `verifyToken` reads
+back, see only the authority block's facts and the verifier's. An appended `role("admin")` or
 `audience("elsewhere")` is invisible to them.
 
 ```ts title="narrowing a token"

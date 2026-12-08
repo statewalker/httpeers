@@ -12,7 +12,7 @@ const current = links
 ---
 <div class="hp-title">
   <Logo />
-  <span class="hp-badge">{badge}</span>
+  <a class="hp-badge" href={badge.link}>{badge.text}</a>
   <nav class="hp-nav" aria-label="Main">
     {links.map((l) => <a href={l.link} aria-current={l.link === current ? "page" : undefined}>{l.label}</a>)}
   </nav>

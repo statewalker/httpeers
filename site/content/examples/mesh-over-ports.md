@@ -3,14 +3,13 @@ title: "Two peers, one fetch()"
 description: "Alice and Bob serve HTTP handlers to each other over a pair of MessagePorts: the bridge, the mount table and the peer router a deployed mesh runs, with no libp2p, relay or hub."
 ---
 
-<p class="hp-eyebrow">Live example 1 of 5</p>
+<p class="hp-eyebrow hp-example-page">Live example 1 of 5</p>
 
 Alice and Bob serve HTTP handlers to each other over a pair of MessagePorts: the bridge, the mount table and the peer router a deployed mesh runs, with no libp2p, relay or hub.
 
 ## Run it
 
-Press **Run** to run the module below in this tab. Nothing leaves your browser: the peers are
-joined by MessagePorts instead of libp2p.
+Press **Run** to run the module below ([how the examples run](/examples/#how-the-examples-run)).
 
 ```js cell hidden
 import { runExample } from "@site/lib/runner.ts";
@@ -45,11 +44,9 @@ It imports the packages as any application would:
 - [`@statewalker/httpeers-core`](/docs/packages/httpeers-core/)
 - [`@statewalker/httpeers-bridge`](/docs/packages/httpeers-bridge/)
 
-```ts src="site/lib/examples/mesh-over-ports.ts"
+```ts src="site/lib/examples/mesh-over-ports.ts" wrap
 ```
 
-In a deployed mesh the only line that changes is where the link comes from: `servePeer` from
-[httpeers-libp2p](/docs/packages/httpeers-libp2p/) serves the same router over libp2p, with the
-caller proven by the Noise handshake instead of asserted by `pairedLinks`.
+[What changes in a deployed mesh](/examples/#in-a-deployed-mesh).
 
 Next: [Tokens and policy](/examples/access-tokens/).

@@ -1,5 +1,6 @@
 /* A live example's transcript (lib/runner.ts): a dark pane of lines, each marked as a step (·),
-   an expected success (✓) or an expected refusal (✗), then the example's own markup. */
+   an expected success (✓) or an expected refusal (⊘), with a legend, then the example's own
+   markup. Lines never wrap: a long one scrolls the list sideways, so the columns stay aligned. */
 .hp-run {
   overflow: hidden;
   border: 1px solid var(--border);
@@ -11,6 +12,14 @@
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--border);
   font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+.hp-run-legend {
+  margin: 0;
+  padding: 0.4rem 1rem;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--sl-font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
   color: var(--muted-foreground);
 }
 .hp-run-status--failed {
@@ -25,11 +34,12 @@
   font-family: var(--sl-font-mono, ui-monospace, monospace);
   font-size: 0.78rem;
   line-height: 1.6;
+  overflow-x: auto;
 }
 .hp-run-output .hp-run-line {
   margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  white-space: pre;
+  overflow-wrap: normal;
 }
 .hp-run-line--ok {
   color: oklch(0.85 0.15 160);
@@ -37,9 +47,11 @@
 .hp-run-line--refused {
   color: oklch(0.85 0.14 80);
 }
+/* The example's own markup (the QR code): the code on a white square of its own, so it keeps its
+   quiet zone in dark mode without a white slab around it. */
 .hp-run-html {
   border-top: 1px solid var(--border);
-  background: #fff;
+  background: var(--card);
   padding: 1rem;
 }
 .hp-run-html svg {
@@ -47,4 +59,17 @@
   margin: 0 auto;
   width: 12rem;
   height: 12rem;
+  background: #fff;
+  padding: 0.75rem;
+  border-radius: var(--radius);
+  box-sizing: content-box;
+}
+.hp-run-html figure {
+  margin: 0;
+}
+.hp-run-html figcaption {
+  margin-top: 0.5rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
 }

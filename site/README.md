@@ -27,7 +27,8 @@ or `#anchor`, an accessibility finding (light and dark) or a page wider than a 3
 site.json              title, sidebar, `files` (the repository Markdown rendered as pages),
                        statistics and the privacy link
 content/index.md       home (a landing page: the hero comes from its front matter)
-content/docs/          getting started, architecture, access control, joining a mesh
+content/docs/          getting started, architecture, access control, joining a mesh, and the
+                       packages' and apps' index pages
 content/examples/      the live examples: one page each, plus the overview with the deployed demos
 design/                the site's look, a Starlight plugin over the kit's base design (below)
 lib/examples/<slug>.ts the live examples: each exports run(out), and throws (expect) when what it
@@ -66,8 +67,12 @@ over the relay; `/examples/` links to them and says how to try them.
 ## The repository's Markdown
 
 The root README is `/docs/overview/`, `docs/security-model.md` is `/docs/security/`,
-`deploy/README.md` and `tools/publish/README.md` are `/docs/deploy/` and `/docs/publish/`, and
-each package's and app's README is `/docs/packages/<dir>/` or `/docs/apps/<dir>/`. `site.json`
+`deploy/README.md` and `tools/publish/README.md` are `/docs/deploy/` and `/docs/publish/`, each
+package's and app's README is `/docs/packages/<dir>/` or `/docs/apps/<dir>/`, and
+`deploy/llm-appliance/README.md` is `/docs/apps/llm-appliance/`. `/docs/packages/` and
+`/docs/apps/` are the site's own index pages (`content/docs/packages/index.md`,
+`content/docs/apps/index.md`): a package or app added to `files` gets a row there too, packages in
+dependency order, as the sidebar and the root README's table list them. `site.json`
 `files` maps each file to its page; the kit rewrites relative links between them (a rendered file
 goes to its page, anything else to GitHub), so the same file reads on GitHub and on the site. To
 publish another file, add it to `files` and `nav`, and to the `paths` of

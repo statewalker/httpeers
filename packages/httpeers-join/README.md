@@ -61,7 +61,7 @@ One entry point (`.`). It needs a DOM at mount time, not at import. Dependencies
 
 `JoinWidgetOptions`:
 
-| Option | Default | |
+| Option | Default | Meaning |
 |---|---|---|
 | `session` | required | Anything with `join`, `disconnect`, `reconnect` and `resetIdentity`. A `PeerSession` is one. |
 | `state` | `null` | The state to show at once, usually `session.state()`. |

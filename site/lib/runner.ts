@@ -11,7 +11,8 @@ export interface ExampleRun {
   error?: unknown;
 }
 
-const MARKS = { info: "·", ok: "✓", refused: "✗" } as const;
+// A refusal the example expects is no failure: ⊘, not ✗ (the legend under the status says so).
+const MARKS = { info: "·", ok: "✓", refused: "⊘" } as const;
 
 export async function runExample(run: (out: Output) => Promise<void>): Promise<ExampleRun> {
   const element = document.createElement("div");
@@ -19,12 +20,18 @@ export async function runExample(run: (out: Output) => Promise<void>): Promise<E
   const status = document.createElement("p");
   status.className = "hp-run-status";
   status.setAttribute("aria-live", "polite");
+  const legend = document.createElement("p");
+  legend.className = "hp-run-legend";
+  legend.textContent = "✓ allowed · ⊘ refused, as it should be";
   const list = document.createElement("ol");
   list.className = "hp-run-output";
+  // Lines do not wrap, so the list may scroll sideways: reachable by keyboard.
+  list.tabIndex = 0;
+  list.setAttribute("aria-label", "Transcript");
   const extra = document.createElement("div");
   extra.className = "hp-run-html";
   extra.hidden = true;
-  element.append(status, list, extra);
+  element.append(status, legend, list, extra);
 
   let lines = 0;
   const out: Output = {

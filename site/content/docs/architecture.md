@@ -18,7 +18,7 @@ about who may call what is made by the peer being called.
 <li><span><strong>Peer router</strong> <code>httpeers-core · createPeerRouter</code><br />/{peerId}/… names another peer. The router forwards only what originated at this peer&#x27;s own edge (forwardLocalOnly), so a request from the network cannot make this peer dial a stranger.</span></li>
 <li><span><strong>Transport</strong> <code>httpeers-bridge over httpeers-libp2p</code><br />One duplex per call over libp2p. Browsers cannot accept inbound connections, so they hold a reservation on the circuit relay (relay.httpeers.net) and are reached through it; the link reports itself as direct or relay. The Noise handshake proves who is on the other end.</span></li>
 <li><span><strong>Target&#x27;s ingress</strong> <code>registerPeer · withAccess</code><br />The target overwrites x-httpeers-peer with the peer the transport proved, verifies the token against the hub&#x27;s peer id (its public key), checks the token was minted for that same peer, derives capabilities from its roles and evaluates its own Datalog policy for the path.</span></li>
-<li><span><strong>Handler</strong> <code>(Request) =&gt; Promise&lt;Response&gt;</code><br />A FetchHandler in the target&#x27;s mount table answers. The response streams back over the same duplex, as the call resolves on the response head.</span></li>
+<li><span><strong>Handler</strong> <code>(Request) =&gt; Promise&lt;Response&gt;</code><br />A FetchHandler in the target&#x27;s mount table answers. The call resolves as soon as the response head arrives; the body streams back over the same duplex.</span></li>
 </ol>
 
 <a id="headers"></a>
@@ -27,7 +27,7 @@ about who may call what is made by the peer being called.
 
 | Header | Carries | Rule |
 | --- | --- | --- |
-| `x-httpeers-peer` | the peer the _transport_ proved | Every ingress strips it before it writes it (`registerPeer`, `registerAnonymous`, `stripPeerBinding`), so a forged value never survives. A header survives a re-created `Request`, which is what handlers do. |
+| `x-httpeers-peer` | the peer the _transport_ proved | Every ingress strips it before it writes it (`registerPeer`, `registerAnonymous`, `stripPeerBinding`), so a forged value never survives. It is a header because a header survives a re-created `Request`, which handlers make. |
 | `x-httpeers-token` | the membership token (a Biscuit) | Written by the edge, `peerRequest` and the ghost; read by `withAccess` and nothing else. `Authorization` stays the application's. A proxy that re-issues a request outside the mesh strips both headers. |
 
 The [two-peers example](/examples/mesh-over-ports/) shows a forged `x-httpeers-peer`
@@ -63,8 +63,8 @@ imported, one real mesh with a live relay, hub and two members) and
 <a class="hp-card hp-card--link" href="/docs/apps/hub/"><span class="hp-card-title">Hub daemon</span><span class="hp-card-eyebrow">Node</span><span>A hub as a Node process: identity, rules, service modules and an admin UI; the LLM appliance builds on it.</span></a>
 </div>
 
-The production host runs Caddy, the relay, the sites host and RustFS (the S3 storage behind
-them) behind a wildcard DNS record and wildcard certificates, so a new subdomain changes nothing
+The production host runs Caddy, the relay, the sites host, RustFS (the S3 storage behind them)
+and a STUN server, behind a wildcard DNS record and wildcard certificates, so a new subdomain changes nothing
 there: [the deployment runbook](/docs/deploy/).
 
 ## Where code may run

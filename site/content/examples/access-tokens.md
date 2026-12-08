@@ -3,14 +3,13 @@ title: "Tokens and policy"
 description: "A hub mints Biscuit membership tokens; Bob guards his handlers with withAccess and a Datalog policy and verifies every token himself, against the hub's peer id."
 ---
 
-<p class="hp-eyebrow">Live example 2 of 5</p>
+<p class="hp-eyebrow hp-example-page">Live example 2 of 5</p>
 
 A hub mints Biscuit membership tokens; Bob guards his handlers with withAccess and a Datalog policy and verifies every token himself, against the hub's peer id.
 
 ## Run it
 
-Press **Run** to run the module below in this tab. Nothing leaves your browser: the peers are
-joined by MessagePorts instead of libp2p.
+Press **Run** to run the module below ([how the examples run](/examples/#how-the-examples-run)).
 
 ```js cell hidden
 import { runExample } from "@site/lib/runner.ts";
@@ -46,11 +45,9 @@ It imports the packages as any application would:
 - [`@statewalker/httpeers-core`](/docs/packages/httpeers-core/)
 - [`@statewalker/httpeers-bridge`](/docs/packages/httpeers-bridge/)
 
-```ts src="site/lib/examples/access-tokens.ts"
+```ts src="site/lib/examples/access-tokens.ts" wrap
 ```
 
-In a deployed mesh the only line that changes is where the link comes from: `servePeer` from
-[httpeers-libp2p](/docs/packages/httpeers-libp2p/) serves the same router over libp2p, with the
-caller proven by the Noise handshake instead of asserted by `pairedLinks`.
+[What changes in a deployed mesh](/examples/#in-a-deployed-mesh).
 
 Next: [Narrowing a token](/examples/delegation/).

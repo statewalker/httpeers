@@ -5,7 +5,9 @@ import member from "../../packages/httpeers-member/package.json" with { type: "j
 
 export const repo = "https://github.com/statewalker/httpeers";
 
-export const badge = `member v${member.version} · on npm`;
+/** The badge: httpeers-member's version (the package a page or a process starts from), linking to
+ * the packages' index, which lists every package's npm name. */
+export const badge = { text: `v${member.version} on npm`, link: "/docs/packages/" };
 
 export const header = [
   { label: "Docs", link: "/docs/" },
@@ -13,7 +15,7 @@ export const header = [
   { label: "Security model", link: "/docs/security/" },
   { label: "Access control", link: "/docs/access/" },
   { label: "Examples", link: "/examples/" },
-  { label: "Packages", link: "/docs/packages/httpeers-core/" },
+  { label: "Packages", link: "/docs/packages/" },
 ];
 
 export const footer: { title: string; text?: string; links?: { label: string; link: string }[] }[] =
@@ -26,6 +28,8 @@ export const footer: { title: string; text?: string; links?: { label: string; li
         { label: "Security model", link: "/docs/security/" },
         { label: "Access control", link: "/docs/access/" },
         { label: "Examples", link: "/examples/" },
+        { label: "Packages", link: "/docs/packages/" },
+        { label: "Apps", link: "/docs/apps/" },
         { label: "Use cases", link: "/#use-cases" },
       ],
     },
@@ -33,7 +37,8 @@ export const footer: { title: string; text?: string; links?: { label: string; li
       title: "Project",
       links: [
         { label: "GitHub", link: repo },
-        { label: "Deployment", link: "/docs/deploy/" },
+        { label: "Repository overview", link: "/docs/overview/" },
+        { label: "Deploying httpeers.net", link: "/docs/deploy/" },
         { label: "cellb.dev", link: "https://cellb.dev" },
       ],
     },
