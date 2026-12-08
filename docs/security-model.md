@@ -105,8 +105,11 @@ mount. There is deliberately no "isolate it elsewhere but let it fetch through m
 edge": that is physically impossible, and it is a *feature*, since isolated code
 has no ambient path to the mesh.
 
-The ghost does not use a sandboxed iframe: it would lose the mount. Isolation
-comes from a separate origin instead (§6).
+The ghost's `sandbox` mode fails for this reason: a sandboxed frame loses the
+mount, because the frame is served through the ServiceWorker. Its `none` and `csp`
+modes keep the mount but are same-origin with the viewer, so they contain
+nothing: never use them for code you do not trust. Isolation needs a separate
+origin (session origins, §6), not a fallback to same-origin `csp`.
 
 ## 5. Advantages and risks, itemised
 
