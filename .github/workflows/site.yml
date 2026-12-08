@@ -20,6 +20,7 @@ on:
       - "apps/*/README.md"
       - "docs/**/*.md"
       - "deploy/README.md"
+      - "deploy/llm-appliance/README.md"
       - "tools/publish/README.md"
       - "README.md"
       - "package.json"
