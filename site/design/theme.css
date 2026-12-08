@@ -91,7 +91,7 @@ header.header {
   margin: 0;
 }
 .sl-markdown-content .hp-card p:not(.hp-card-title),
-.sl-markdown-content .hp-card--link > span:last-child {
+.sl-markdown-content .hp-card--link > span:not([class]) {
   color: var(--muted-foreground);
   flex: 1;
 }
@@ -270,9 +270,11 @@ header.header {
   gap: 1rem;
   min-width: 0;
 }
+/* The badge links to the packages' index. */
 .hp-badge {
   font-family: var(--sl-font-mono);
-  font-size: 10px;
+  font-size: 0.75rem;
+  text-decoration: none;
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 0.1rem 0.5rem;
@@ -293,6 +295,10 @@ header.header {
 .hp-nav a:hover,
 .hp-nav a[aria-current="page"] {
   color: var(--foreground);
+}
+.hp-badge:hover {
+  color: var(--foreground);
+  border-color: var(--primary);
 }
 @media (min-width: 80rem) {
   .hp-nav {
@@ -322,9 +328,10 @@ header.header {
   background-size: 32px 32px;
   mask-image: radial-gradient(ellipse at top, black 30%, transparent 75%);
 }
+/* As wide as the splash content below it, so the hero's text and the figure start on one line. */
 .hp-hero-inner {
   position: relative;
-  max-width: 48rem;
+  max-width: none;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -408,11 +415,16 @@ header.header {
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 0.35rem;
+  /* Far enough apart to tap (with the links' own padding). */
+  gap: 0.25rem;
 }
 .hp-footer a {
   color: var(--muted-foreground);
   text-decoration: none;
+}
+.hp-footer li a {
+  display: inline-block;
+  padding-block: 0.25rem;
 }
 .hp-footer a:hover,
 .hp-footer a.hp-footer-strong {
@@ -422,4 +434,85 @@ header.header {
 .hp-footer a.hp-footer-strong {
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+
+/* The home page's links below 80rem, where the top bar hides them (components/Hero.astro). */
+.hp-hero-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  font-size: 0.875rem;
+}
+.hp-hero-nav a {
+  color: var(--muted-foreground);
+  text-decoration: none;
+  padding-block: 0.25rem;
+}
+.hp-hero-nav a:hover {
+  color: var(--foreground);
+}
+@media (min-width: 80rem) {
+  .hp-hero-nav {
+    display: none;
+  }
+}
+/* The hero's secondary links as outline buttons, the height of the primary one. */
+.hp-hero-actions .sl-link-button.minimal {
+  border: 1px solid var(--border);
+  padding-inline: 1.25rem;
+}
+
+/* The mesh figure has a stacked twin for phones: the wide one's notes would be 5px there. */
+.hp-mesh .hp-mesh-phone {
+  display: none;
+}
+.hp-mesh-phone .title {
+  font-size: 13px;
+}
+.hp-mesh-phone .note,
+.hp-mesh-phone .accent {
+  font-size: 9.5px;
+}
+@media (max-width: 40rem) {
+  .sl-markdown-content .hp-mesh .hp-mesh-wide {
+    display: none;
+  }
+  .sl-markdown-content .hp-mesh .hp-mesh-phone {
+    display: block;
+  }
+}
+
+/* Package and app titles ("@statewalker/httpeers-core") fit a phone's line instead of breaking
+   mid-word. */
+@media (max-width: 50rem) {
+  h1#_top:not(.hp-hero-title) {
+    font-size: clamp(1.375rem, 6vw, 2.1875rem);
+  }
+}
+
+/* Code shows the characters a reader types: no ligatures (=== ≡, => ⇒, Datalog's <- ⟵). */
+.expressive-code pre,
+.expressive-code code,
+.sl-markdown-content code {
+  font-variant-ligatures: none;
+  font-feature-settings:
+    "liga" 0,
+    "calt" 0;
+}
+
+/* A long code value in a table cell wraps instead of pushing the other columns off the page. */
+.sl-markdown-content td code {
+  overflow-wrap: anywhere;
+}
+
+/* The live examples' pages: a wider column, so the modules' lines are not cut. */
+:root:has(.hp-example-page) {
+  --sl-content-width: 60rem;
+}
+
+/* A terminal frame's title bar stays dark in both modes, as the code under it is. The kit's
+   `.header` rule (Starlight's top bar) also matches the frame's <figcaption class="header">, and
+   being outside Expressive Code's layer it wins over design/index.ts's terminalTitlebarBackground. */
+.expressive-code .frame.is-terminal .header {
+  background-color: oklch(0.2 0.02 200);
 }

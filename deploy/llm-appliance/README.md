@@ -26,7 +26,7 @@ httpeers.net server").
   can't** — this is not optional).
 - Nothing else already listening on the host port Traefik publishes — its
   only published port. That is `127.0.0.1:8080` by default and
-  `127.0.0.1:${APPLIANCE_DOOR_PORT}` under `compose.local.yml`; see "The door's
+  ``127.0.0.1:${APPLIANCE_DOOR_PORT}`` under `compose.local.yml`; see "The door's
   port" below before assuming 8080.
 
 **The stale-`~/.docker/cli-plugins` trap.** If `docker compose version` prints something older than
@@ -80,7 +80,7 @@ ADMIN_HTPASSWD="$(docker run --rm httpd:2.4-alpine htpasswd -nbB "$ADMIN_USER" "
 HUB_DOOR_SECRET="$(openssl rand -hex 32)"
 ```
 
-Every secret is required: `compose.yml` uses `${VAR:?}` for each, so
+Every secret is required: `compose.yml` uses ``${VAR:?}`` for each, so
 `docker compose up` refuses to start with one unset or empty.
 
 Write each generated value into `.env` by hand (or script it — the snippet
@@ -88,7 +88,7 @@ above is shell, not a file to source).
 
 **`ADMIN_HTPASSWD` needs single quotes in `.env`.** A bcrypt hash is full of
 literal `$` characters (`admin:$2y$05$...`), and both `.env` files and
-`env_file:` entries go through the same `${VAR}`-style interpolation
+`env_file:` entries go through the same ``${VAR}``-style interpolation
 docker compose applies to the compose file itself — an *unquoted* `$2y$05$...`
 gets read as a string of variable references (`$2`, `y`, `$05`, ...), all
 undefined, and silently collapsed to nothing (VERIFIED: this reproduces with
@@ -136,7 +136,7 @@ to the hub container's own address must be refused.
 
 **Every URL in this file is written as `127.0.0.1:8080`, which is the default and not always the
 truth.** `compose.yml` publishes a fixed `127.0.0.1:8080`, but `compose.local.yml` replaces that
-with `127.0.0.1:${APPLIANCE_DOOR_PORT:-8080}` (an `!override`, see that file), and `bin/prepare.sh`
+with ``127.0.0.1:${APPLIANCE_DOOR_PORT:-8080}`` (an `!override`, see that file), and `bin/prepare.sh`
 keeps whatever `APPLIANCE_DOOR_PORT` `.env` already had rather than re-deriving it. So a
 locally-prepared appliance is frequently *not* on 8080 — the one on this project's own workstation
 runs on 8081. Check before pasting any URL below:

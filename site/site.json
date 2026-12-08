@@ -16,17 +16,13 @@
           "label": "Getting started"
         },
         {
-          "page": "docs/overview",
-          "label": "Overview (README)"
-        },
-        {
           "page": "docs/architecture",
           "label": "Architecture"
         }
       ]
     },
     {
-      "label": "Security",
+      "label": "Security and membership",
       "items": [
         {
           "page": "docs/security",
@@ -72,68 +68,59 @@
       ]
     },
     {
-      "label": "Guides",
-      "items": [
-        {
-          "page": "docs/deploy",
-          "label": "Deployment runbook"
-        },
-        {
-          "page": "docs/publish",
-          "label": "Publishing sites"
-        }
-      ]
-    },
-    {
       "label": "Packages",
       "items": [
         {
+          "page": "docs/packages",
+          "label": "Overview"
+        },
+        {
           "page": "docs/packages/httpeers-core",
-          "label": "core"
+          "label": "httpeers-core"
         },
         {
           "page": "docs/packages/httpeers-person",
-          "label": "person"
+          "label": "httpeers-person"
         },
         {
           "page": "docs/packages/webrun-biscuit",
           "label": "webrun-biscuit"
         },
         {
+          "page": "docs/packages/httpeers-qr",
+          "label": "httpeers-qr"
+        },
+        {
           "page": "docs/packages/httpeers-access",
-          "label": "access"
+          "label": "httpeers-access"
         },
         {
           "page": "docs/packages/httpeers-bridge",
-          "label": "bridge"
-        },
-        {
-          "page": "docs/packages/httpeers-libp2p",
-          "label": "libp2p"
-        },
-        {
-          "page": "docs/packages/httpeers-hub",
-          "label": "hub"
-        },
-        {
-          "page": "docs/packages/httpeers-member",
-          "label": "member"
+          "label": "httpeers-bridge"
         },
         {
           "page": "docs/packages/httpeers-ghost",
-          "label": "ghost"
+          "label": "httpeers-ghost"
         },
         {
-          "page": "docs/packages/httpeers-share",
-          "label": "share"
+          "page": "docs/packages/httpeers-hub",
+          "label": "httpeers-hub"
         },
         {
-          "page": "docs/packages/httpeers-qr",
-          "label": "qr"
+          "page": "docs/packages/httpeers-libp2p",
+          "label": "httpeers-libp2p"
+        },
+        {
+          "page": "docs/packages/httpeers-member",
+          "label": "httpeers-member"
         },
         {
           "page": "docs/packages/httpeers-join",
-          "label": "join"
+          "label": "httpeers-join"
+        },
+        {
+          "page": "docs/packages/httpeers-share",
+          "label": "httpeers-share"
         }
       ]
     },
@@ -141,6 +128,10 @@
       "label": "Apps",
       "collapsed": true,
       "items": [
+        {
+          "page": "docs/apps",
+          "label": "Overview"
+        },
         {
           "page": "docs/apps/relay",
           "label": "Circuit relay"
@@ -158,12 +149,33 @@
           "label": "Hub daemon"
         },
         {
+          "page": "docs/apps/llm-appliance",
+          "label": "LLM appliance"
+        },
+        {
           "page": "docs/apps/llm-chat",
           "label": "LLM chat"
         },
         {
           "page": "docs/apps/demos",
           "label": "Demo sites"
+        }
+      ]
+    },
+    {
+      "label": "Working on httpeers",
+      "items": [
+        {
+          "page": "docs/overview",
+          "label": "Repository overview"
+        },
+        {
+          "page": "docs/deploy",
+          "label": "Deploying httpeers.net"
+        },
+        {
+          "page": "docs/publish",
+          "label": "Publishing sites"
         }
       ]
     }
@@ -189,6 +201,7 @@
     "apps/sites/README.md": "docs/apps/sites",
     "apps/session-shell/README.md": "docs/apps/session-shell",
     "apps/hub/README.md": "docs/apps/hub",
+    "deploy/llm-appliance/README.md": "docs/apps/llm-appliance",
     "apps/llm-chat/README.md": "docs/apps/llm-chat",
     "apps/demos/README.md": "docs/apps/demos"
   },

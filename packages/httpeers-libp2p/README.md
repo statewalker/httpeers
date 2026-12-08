@@ -276,7 +276,7 @@ against peers on httpeers-libp2p 0.5 and older (answered on both ends).
 a datacenter, about 11 ms RTT, both paths over direct TCP;
 [#56](https://github.com/statewalker/httpeers/issues/56#issuecomment-6897312101)):
 
-| | stream per exchange | mux per peer |
+| Measure | Stream per exchange | Mux per peer |
 |---|---|---|
 | Ping p50 / p99, idle (ms) | 20.3 / 55.2 | 12.5 / 23.4 |
 | 256 B exchanges/s, K = 1 / 10 / 100 | 48 / 241 / 322 | 74 / 422 / 730 |
@@ -325,24 +325,23 @@ that peer's current connection, so old and new peers interoperate both ways;
 `muxPerPeer: { fallback: false }` fails such calls with
 `PeerProtocolUnsupportedError` instead.
 
-**Serving-side bounds.** On the mux, the per-exchange path's old contract
-(`DEFAULT_MAX_STREAMS` × `DEFAULT_DRAIN_TIMEOUT_MS`) carries over, as listed
-below. It no longer holds in full for one stream per exchange, which every
-serving side also serves (on `/httpeers/1.0.0/ports/window` and the
-deprecated `/httpeers/1.0.0`, through `webrun-streams-libp2p`), nor for the
-duplex protocol. From `webrun-streams-libp2p` 0.7.1, which the catalog
-requires (statewalker/webrun-wire#195), a caller there that stops reading
-holds about one window on the server (the server's own 4 MiB, whatever the
-caller announces) plus one frame, and a write blocked on the stream's drain
-for `drainTimeoutMs` (15 s) drops the exchange. But the ordinary case, a
-caller that just stops consuming the body (a stock `connect` that takes the
-`Response` and never reads it), leaves the server waiting for port credit,
-which is not timed: the handler stays parked, holding about a chunk, until
-the caller reads, cancels or disconnects. The drain bound applies only when
-the caller's transport backpressures first (`tests/stalled-port-caller.test.ts`).
-statewalker/webrun-wire#201 (time-bound a sender stalled on credit) closes
-the gap; the default call path, the mux, already times credit stalls
-(`droppingStalledWrites`).
+**Serving-side bounds.** On the mux, an exchange whose caller stops reading is
+dropped after `drainTimeoutMs` (15 s), and the limits listed below hold. Over
+one stream per exchange (`/httpeers/1.0.0/ports/window` and the deprecated
+`/httpeers/1.0.0`, which every serving side also serves through
+`webrun-streams-libp2p`) and over the duplex protocol they do not in full: a
+caller that takes the `Response` and never reads the body (a stock `connect`)
+parks the handler, holding about one chunk, until the caller reads, cancels or
+disconnects. That wait for port credit is not timed; statewalker/webrun-wire#201
+tracks bounding it.
+
+On those paths, from `webrun-streams-libp2p` 0.7.1 (which the catalog requires,
+statewalker/webrun-wire#195), a caller that stops reading holds about one window
+on the server (the server's own 4 MiB, whatever the caller announces) plus one
+frame, and a write blocked on the stream's drain for `drainTimeoutMs` drops the
+exchange. That drain bound applies only when the caller's transport
+backpressures first (`tests/stalled-port-caller.test.ts`). The mux times credit
+stalls itself (`droppingStalledWrites`).
 
 - at most `maxInboundStreams` (512) exchanges are served at once per
   connection, counted across all of its muxes; a port past that is refused

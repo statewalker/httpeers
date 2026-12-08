@@ -1,5 +1,5 @@
 ---
-title: A mesh where everything is a
+title: "A mesh where everything is a fetch()"
 description: "A peer-to-peer mesh where everything is a fetch(): Node processes and browser pages serve HTTP handlers to each other over libp2p, and each peer decides who may call it."
 kind: landing
 tagline: "Node processes and browser pages serve HTTP handlers to each other over libp2p. A page calls another peer with its own <code>fetch()</code>, through a ServiceWorker edge, and each peer decides who may call it."
@@ -10,7 +10,7 @@ links:
 ---
 
 <figure class="hp-mesh">
-<svg viewBox="0 0 560 330" role="img" aria-labelledby="mesh-title mesh-desc">
+<svg class="hp-mesh-wide" viewBox="0 0 560 330" role="img" aria-labelledby="mesh-title mesh-desc">
 <title id="mesh-title">An httpeers mesh</title>
 <desc id="mesh-desc">Two browser tabs and a Node process call each other with fetch over libp2p. A hub admits members and mints their tokens; a circuit relay makes the browser tabs reachable.</desc>
 <defs><marker id="mesh-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="arrow"/></marker></defs>
@@ -25,6 +25,22 @@ links:
 <path class="call" d="M445 132 465 232" marker-end="url(#mesh-arrow)" marker-start="url(#mesh-arrow)"/>
 <text class="label" x="280" y="150" text-anchor="middle">HTTP over libp2p</text>
 <text class="note" x="144" y="196" text-anchor="end">join: redeem</text><text class="note" x="144" y="208" text-anchor="end">an invitation</text>
+</svg>
+<svg class="hp-mesh-phone" viewBox="0 0 320 360" role="img" aria-labelledby="mesh-phone-title mesh-phone-desc">
+<title id="mesh-phone-title">An httpeers mesh</title>
+<desc id="mesh-phone-desc">Two browser tabs and a Node process call each other with fetch over libp2p. A hub admits members and mints their tokens; a circuit relay makes the browser tabs reachable.</desc>
+<defs><marker id="mesh-phone-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="arrow"/></marker></defs>
+<path class="link" d="M82 100 140 56"/><path class="link" d="M238 100 180 56"/>
+<rect class="box" x="90" y="10" width="140" height="46" rx="10"/><text class="title" x="160" y="30" text-anchor="middle">circuit relay</text><text class="note" x="160" y="46" text-anchor="middle">relay.httpeers.net</text>
+<rect class="box box--peer" x="8" y="100" width="148" height="78" rx="10"/><text class="title" x="82" y="122" text-anchor="middle">browser tab</text><text class="note" x="82" y="142" text-anchor="middle">fetch("/peers/B/photos")</text><text class="accent" x="82" y="160" text-anchor="middle">ServiceWorker edge</text>
+<rect class="box box--peer" x="164" y="100" width="148" height="78" rx="10"/><text class="title" x="238" y="122" text-anchor="middle">another tab, a phone</text><text class="note" x="238" y="142" text-anchor="middle">/photos → handler</text><text class="accent" x="238" y="160" text-anchor="middle">policy at its ingress</text>
+<path class="call" d="M110 178 Q160 232 210 178" marker-end="url(#mesh-phone-arrow)" marker-start="url(#mesh-phone-arrow)"/>
+<text class="label" x="160" y="226" text-anchor="middle">HTTP over libp2p</text>
+<path class="call" d="M40 178 40 270" marker-end="url(#mesh-phone-arrow)"/>
+<text class="note" x="48" y="250">join: redeem an invitation</text>
+<path class="call" d="M270 178 270 270" marker-end="url(#mesh-phone-arrow)" marker-start="url(#mesh-phone-arrow)"/>
+<rect class="box box--hub" x="8" y="270" width="148" height="78" rx="10"/><text class="title" x="82" y="292" text-anchor="middle">hub</text><text class="note" x="82" y="312" text-anchor="middle">invitations · tokens</text><text class="note" x="82" y="330" text-anchor="middle">a tab or a Node process</text>
+<rect class="box box--peer" x="164" y="270" width="148" height="78" rx="10"/><text class="title" x="238" y="292" text-anchor="middle">Node process</text><text class="note" x="238" y="312" text-anchor="middle">serves an API,</text><text class="note" x="238" y="330" text-anchor="middle">calls the others</text>
 </svg>
 </figure>
 
@@ -82,11 +98,11 @@ Peers, a hub and their tokens, joined by MessagePorts instead of libp2p: the sam
 mesh runs, with no relay and nothing leaving your browser. Each page shows the module it runs.
 
 <div class="hp-cards">
-<a class="hp-card hp-card--link" href="/examples/mesh-over-ports/"><span class="hp-card-eyebrow">01</span><span class="hp-card-title">Two peers, one fetch()</span><span>Alice and Bob serve HTTP handlers to each other over a pair of MessagePorts: the bridge, the mount table and the peer router a deployed mesh runs, with no libp2p, relay or hub.</span></a>
-<a class="hp-card hp-card--link" href="/examples/access-tokens/"><span class="hp-card-eyebrow">02</span><span class="hp-card-title">Tokens and policy</span><span>A hub mints Biscuit membership tokens; Bob guards his handlers with withAccess and a Datalog policy and verifies every token himself, against the hub's peer id.</span></a>
-<a class="hp-card hp-card--link" href="/examples/delegation/"><span class="hp-card-eyebrow">03</span><span class="hp-card-title">Narrowing a token</span><span>Alice appends a block of checks to her member token (no hub involved), so it works only at Bob and only for 30 seconds. Bob accepts it; Dave refuses it; widening and tampering fail.</span></a>
-<a class="hp-card hp-card--link" href="/examples/app-grants/"><span class="hp-card-eyebrow">04</span><span class="hp-card-title">Passing a right to another peer</span><span>Bob's application grants Alice a right in its own Biscuit, sent in Authorization. Alice narrows it to "Carol may read" and hands it to Carol; Bob verifies it and binds it to the proven caller.</span></a>
-<a class="hp-card hp-card--link" href="/examples/hub-invitation/"><span class="hp-card-eyebrow">05</span><span class="hp-card-title">A hub in a tab, and an invitation</span><span>A hub runs in this tab (it has no transport of its own), mints a single-use invitation shown as a QR code, and admits Alice when she redeems it.</span></a>
+<a class="hp-card hp-card--link" href="/examples/mesh-over-ports/"><span class="hp-card-eyebrow">01</span><span class="hp-card-title">Two peers, one fetch()</span><span>Alice and Bob serve HTTP handlers to each other over a pair of MessagePorts: the bridge, the mount table and the peer router a deployed mesh runs, with no libp2p, relay or hub.</span><span class="hp-card-link" aria-hidden="true">Run it →</span></a>
+<a class="hp-card hp-card--link" href="/examples/access-tokens/"><span class="hp-card-eyebrow">02</span><span class="hp-card-title">Tokens and policy</span><span>A hub mints Biscuit membership tokens; Bob guards his handlers with withAccess and a Datalog policy and verifies every token himself, against the hub's peer id.</span><span class="hp-card-link" aria-hidden="true">Run it →</span></a>
+<a class="hp-card hp-card--link" href="/examples/delegation/"><span class="hp-card-eyebrow">03</span><span class="hp-card-title">Narrowing a token</span><span>Alice appends a block of checks to her member token (no hub involved), so it works only at Bob and only for 30 seconds. Bob accepts it; Dave refuses it; widening and tampering fail.</span><span class="hp-card-link" aria-hidden="true">Run it →</span></a>
+<a class="hp-card hp-card--link" href="/examples/app-grants/"><span class="hp-card-eyebrow">04</span><span class="hp-card-title">Passing a right to another peer</span><span>Bob's application grants Alice a right in its own Biscuit, sent in Authorization. Alice narrows it to "Carol may read" and hands it to Carol; Bob verifies it and binds it to the proven caller.</span><span class="hp-card-link" aria-hidden="true">Run it →</span></a>
+<a class="hp-card hp-card--link" href="/examples/hub-invitation/"><span class="hp-card-eyebrow">05</span><span class="hp-card-title">A hub in a tab, and an invitation</span><span>A hub runs in this tab (it has no transport of its own), mints a single-use invitation shown as a QR code, and admits Alice when she redeems it.</span><span class="hp-card-link" aria-hidden="true">Run it →</span></a>
 </div>
 
 ### A real mesh, on four origins
@@ -104,7 +120,7 @@ device by scanning its invitation: [hub.httpeers.net](https://hub.httpeers.net/)
 <div class="hp-card"><p class="hp-card-title">Your own app, calling the mesh</p><p>A first-party page calls other members' APIs with <code>fetch()</code>. Data crosses; the target's policy is the boundary.</p></div>
 <div class="hp-card"><p class="hp-card-title">Serving your resources</p><p>A tab, a phone or a process serves a gallery, a search index or a local model. You choose what to advertise; your policy gates callers.</p></div>
 <div class="hp-card"><p class="hp-card-title">Sharing a local HTTP service</p><p>httpeers-share puts a service running on your machine in front of invited guests, with probes, an invite link and WebSockets over the mesh.</p></div>
-<div class="hp-card"><p class="hp-card-title">A peer's app, isolated</p><p>Open another peer's app in a session origin of its own (<code>&lt;name&gt;.p.httpeers.net</code>): its own storage and worker, reaching only that peer at its root.</p></div>
+<div class="hp-card"><p class="hp-card-title">A peer's app, isolated</p><p>Open another peer's app in a session origin of its own (<code>&lt;random&gt;.p.httpeers.net</code>): its own storage and worker, reaching only that peer at its root.</p></div>
 <div class="hp-card"><p class="hp-card-title">Local models for a household or a team</p><p>The hub daemon's LLM appliance serves an OpenAI-compatible API to members; the chat page reaches it over the mesh.</p></div>
 <div class="hp-card"><p class="hp-card-title">Tests without a network</p><p>The bridge runs the same mesh logic over MessagePorts, so peers, hubs and policies are tested in one process with no relay.</p></div>
 </div>
@@ -123,9 +139,10 @@ on httpeers, and [how tokens are checked](/docs/access/).
 ### Start with two peers in one process
 
 ```sh
-pnpm add @statewalker/httpeers-core @statewalker/httpeers-bridge
+pnpm add @statewalker/httpeers-core \
+  @statewalker/httpeers-bridge
 ```
 
-[Getting started](/docs/) · [Package reference](/docs/packages/httpeers-core/)
+[Getting started](/docs/) · [The packages](/docs/packages/)
 
 </div>

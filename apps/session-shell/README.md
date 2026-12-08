@@ -2,16 +2,16 @@
 
 ## What it is
 
-The static files every **`{name}.p.httpeers.net`** serves — `123123.p.httpeers.net`,
-`foobar.p.httpeers.net`, any name at all. They are empty sessions: a ghost app on
-`*.httpeers.net` frames one, hands it a `MessagePort`, and from then on **every request
-made inside that origin — `index.html` first — is answered by the ghost app**, which
-usually forwards it to one peer in the mesh.
+The static files every **`{name}.p.httpeers.net`** serves: `123123.p.httpeers.net`,
+`foobar.p.httpeers.net`, any name at all. They are empty sessions. A ghost app on
+`*.httpeers.net` frames one and hands it a `MessagePort`. From then on every request made
+inside that origin, `index.html` first, is answered by the ghost app, which usually
+forwards it to one peer in the mesh.
 
 Every name serves the same bytes, yet every name is its own **origin**, so each session
 gets its own `localStorage`, IndexedDB, cookies and ServiceWorker. That is the point of
 it: a mesh app shown in a session cannot read the ghost app's storage, identity key or
-DOM, which a same-origin iframe could (see `docs/security-model.md`).
+DOM, which a same-origin iframe could (see [the security model](../../docs/security-model.md)).
 
 Private: the shell is published as static files, not to npm. The package's one export,
 `./client` (`openSession`), is what a ghost app on `*.httpeers.net` uses to open a session.
@@ -45,7 +45,7 @@ under its key, mounted at its path, with `initHttpService`.
 | `/relay-sw.js` | The worker. Answers every path below, over the port. |
 | `/_shell/*` | The relay page's script. Content-hashed. |
 | `/peers/*` | Reserved for the mesh (`MESH_PREFIX`), the same shape the member edge serves. Never the app's. |
-| `/index.html` | A fallback that says nothing is connected. The network serves it only when no worker is installed — with a connected session the worker answers `/index.html` from the app like any other path. |
+| `/index.html` | A fallback that says nothing is connected. The network serves it only when no worker is installed; with a connected session the worker answers `/index.html` from the app like any other path. |
 | `.site/config.json` | `{ "notFound": "/index.html" }` for the sites app. Never served. |
 
 **Everything else belongs to the app.** An app cannot serve `/relay.html`,
@@ -57,14 +57,14 @@ shell's whole footprint.
 | `src/sw.ts` | the worker: `startRelayServiceWorker` plus the httpeers policy |
 | `src/relay.ts`, `src/relay.html` | the relay page |
 | `src/policy.ts` | zones, allowed parent origins, `SESSION_SERVICE_KEYS`, navigation check |
-| `src/client.ts` | `openSession`, `reservedPlaceholders` — the `./client` export |
+| `src/client.ts` | `openSession`, `reservedPlaceholders`: the `./client` export |
 | `src/errors.ts` | relay failures as readable pages |
 | `src/connect-deadline.ts` | the 15 s bound on the relay's CONNECT: a wedged relay answers 504, not a hang |
 | `scripts/deploy.mjs`, `scripts/browser-test.mjs`, `scripts/live-check.mjs` | publish, browser test, live check |
 
 ## How to run it
 
-1. Build: `pnpm --filter @statewalker/httpeers-session-shell build` — `dist/site` (the shell)
+1. Build: `pnpm --filter @statewalker/httpeers-session-shell build`: `dist/site` (the shell)
    and `dist/lib` (the `./client` export).
 2. Test: `pnpm --filter @statewalker/httpeers-session-shell test` (unit tests: names, origins,
    referrers, the Caddyfile drift check), then `browser-test` (the built shell in Chromium and
@@ -75,8 +75,8 @@ shell's whole footprint.
 4. Check the live domain: `pnpm --filter @statewalker/httpeers-session-shell live-check`.
 
 `browser-test` runs the real protocol with the built worker: **two services over one
-connection** — the app at `/` and a stand-in for the mesh at `/peers/`, each answering
-with which of them got the request and with the un-stripped pathname it was given — a
+connection** (the app at `/` and a stand-in for the mesh at `/peers/`, each answering
+with which of them got the request and with the un-stripped pathname it was given), a
 root-absolute script and a POST with a body, a stopped worker restarting (Chromium), the
 shell's own files bypassing the app, a second ghost refused, a key outside the allowlist
 refused, a top-level visit refused, the session freed once its ghost is gone, and a wedged
@@ -98,8 +98,8 @@ stale files under `_shell/`, and writes `relay.html` last so it never names an a
 that is not there yet. Files are served `public, no-cache`, so a republished worker is
 picked up on the browser's next update check.
 
-The infrastructure it needs — the `A *.p` DNS record and the `*.p.httpeers.net` Caddy
-block — is described in `deploy/README.md`.
+The infrastructure it needs, the `A *.p` DNS record and the `*.p.httpeers.net` Caddy
+block, is described in [the deployment runbook](../../deploy/README.md).
 
 ## Why it is the way it is
 
@@ -111,8 +111,8 @@ names, so a second service needs no second port, no second worker and no second 
 
 | Mounted at | Key | What it is |
 |---|---|---|
-| `/` | `APP_SERVICE_KEY` (`app`) | The app. `/` is the origin root, which is why the app's **root-absolute** URLs — `/app.js`, `/api/hello` — reach the peer that serves it instead of the viewer's own origin. |
-| `/peers/` | `MESH_SERVICE_KEY` (`mesh`) | The mesh (`MESH_PREFIX`), in the member edge's own shape: `/peers/<peerId>/<path>`. **Reserved — an app can never own it.** |
+| `/` | `APP_SERVICE_KEY` (`app`) | The app. `/` is the origin root, which is why the app's **root-absolute** URLs (`/app.js`, `/api/hello`) reach the peer that serves it instead of the viewer's own origin. |
+| `/peers/` | `MESH_SERVICE_KEY` (`mesh`) | The mesh (`MESH_PREFIX`), in the member edge's own shape: `/peers/<peerId>/<path>`. **Reserved: an app can never own it.** |
 
 Three properties of that arrangement are easy to get wrong:
 
@@ -123,7 +123,7 @@ Three properties of that arrangement are easy to get wrong:
   peer in it. `tests/browser/ghost.ts` asserts it in a real browser by answering with the
   pathname its handler was given.
 - **Longest prefix wins**, after a trailing slash is normalised away. `/peers/` outranks
-  the app's `/` — and so would *any* mount deeper than `/`, which is why the set of keys
+  the app's `/`, and so would *any* mount deeper than `/`, which is why the set of keys
   is closed (below).
 - **The shell's own paths are excluded from every mount.** `/relay.html`, `/relay-sw.js`
   and `/_shell/...` come from the network with Caddy's headers, even though the app's
@@ -135,7 +135,7 @@ the demo (`apps/demos/src/shared/session-frame.ts`) that is: the pinned peer, th
 `httpeers-ghost`'s `pinnedPeer` at `/`, which holds the peer id itself so the app cannot
 steer the root anywhere; and any peer the ghost app can see, through `createGateway` at
 `/peers/`, bounded by each target peer's own ingress policy. The app never sees the
-membership token — the ghost's edge attaches it after the request has left the session.
+membership token: the ghost's edge attaches it after the request has left the session.
 
 ### The service keys are an allowlist, and unused ones are held
 
@@ -143,24 +143,24 @@ A session name is **not a secret**, and `frame-ancestors` lets any `*.httpeers.n
 frame a session's `relay.html`. So a second, hostile ghost app can reach a live session's
 relay and ask it to register something.
 
-- `canRegisterService` (`src/policy.ts`) refuses any key outside `SESSION_SERVICE_KEYS` —
+- `canRegisterService` (`src/policy.ts`) refuses any key outside `SESSION_SERVICE_KEYS`:
   `app`, `mesh`, and the default `session`. "Keys are the caller's" is the *library's*
   rule, and right for a library; a session is a host with a threat model, so it names its
   services. Adding one is a one-line change, which is the point: visible rather than open.
 - `openSession` then **reserves the whole key space**: for every allowlisted key the
   caller did not use, it registers a live placeholder that refuses everything with `410`,
-  deliberately with **no path** — `initHttpService` mounts a service only when it is given
+  deliberately with **no path**: `initHttpService` mounts a service only when it is given
   one, so a placeholder is reachable at `/~<key>/` and nowhere else and can never compete
   with a real mount.
 
 The reservation exists because `takeover: "first-wins"` defends a key that is *held* and
 says nothing about a key nobody asked for. An app that registered only `app` would leave
-`mesh` unheld; a second ghost could take `mesh`, mount it at `/index.html` — which
-normalises to a longer prefix than the app's `/` — and serve the session's own index page
+`mesh` unheld; a second ghost could take `mesh`, mount it at `/index.html` (which
+normalises to a longer prefix than the app's `/`) and serve the session's own index page
 without ever taking a key away from the app. Holding the key defeats that exactly as a
 real registration would, without asking every caller to remember to do it.
 
-What is tested where: the **allowlist** is measured in a real browser — a second ghost
+What is tested where: the **allowlist** is measured in a real browser: a second ghost
 asking for `evil` at `/index.html` is refused, and `/index.html` is still the app's
 (`scripts/browser-test.mjs`). The **reservation** is unit-tested instead
 (`tests/client.test.ts`): `reservedPlaceholders` is a pure function of the requested
@@ -169,7 +169,7 @@ does not.
 
 ### What the shell refuses, and why knowing a name is not authority
 
-The session name is **not a secret** — it travels through DNS resolvers, `Referer`
+The session name is **not a secret**: it travels through DNS resolvers, `Referer`
 headers, history and logs. So nothing treats knowing a name as authority, and each of
 these is enforced by code in `src/`, tested in a real browser:
 
@@ -180,11 +180,11 @@ these is enforced by code in `src/`, tested in a real browser:
 | A second ghost app cannot take over a live session | `sw.ts` → `takeover: "first-wins"` | The relay worker's default lets any client re-register a key; here the first live registrant keeps it until its relay page is gone |
 | Only `/relay.html` may register the app | `sw.ts` → `canRegister` → `canRegisterService` | Anything else on the origin is the app itself |
 | A ghost cannot invent a service key | `policy.ts` → `SESSION_SERVICE_KEYS` | `first-wins` defends a key that is *held*; a key nobody asked for could otherwise be mounted deeper than the app's root and outrank it |
-| A second ghost cannot take an allowlisted key the app left unused | `client.ts` → `reservedPlaceholders` | `openSession` holds every key it is not using, with a refusing handler and no path — see [Why the keys are an allowlist](#the-service-keys-are-an-allowlist-and-unused-ones-are-held) |
+| A second ghost cannot take an allowlisted key the app left unused | `client.ts` → `reservedPlaceholders` | `openSession` holds every key it is not using, with a refusing handler and no path (see [Why the keys are an allowlist](#the-service-keys-are-an-allowlist-and-unused-ones-are-held)) |
 | A navigation must come from the session itself or a ghost-app origin | `sw.ts` → `navigationAllowed` (the `Referer`) | A page can withhold a referrer but not forge one; so a top-level visit, or a form posted from a foreign site, is refused with 403 instead of reaching the app with the viewer's credentials |
 
 **"Only `/relay.html` may register" is hygiene, not the defence.** `canRegisterService`
-checks the registering client's path — and the app can satisfy that check by framing
+checks the registering client's path, and the app can satisfy that check by framing
 `/relay.html` itself, since that page is served from the session's own origin and nothing
 stops it from being framed a second time. What actually holds is the **key allowlist plus
 the live placeholders** (the next two rows): a registration is refused unless its key is in
@@ -196,7 +196,7 @@ never as a boundary.
 What a session **may** do is whatever its services' handlers allow. That is the whole of
 its authority: in the demo the root is `httpeers-ghost`'s `pinnedPeer`, which reaches the
 one peer that serves the app and cannot be steered off it, and `/peers/` is
-`httpeers-member`'s `createGateway`, which reaches any peer the ghost app can see —
+`httpeers-member`'s `createGateway`, which reaches any peer the ghost app can see,
 bounded there by each target peer's own ingress policy, not by the session.
 
 ### The worker is the library's relay worker plus httpeers policy
@@ -218,7 +218,7 @@ too. What `src/sw.ts` adds is what the library cannot know:
   and `decorateResponse` (after the answer) cannot see, and it must refuse before the
   request crosses the port. The first listener to call `respondWith` owns the request.
 - **A relay failure a human will read becomes a page** (`src/errors.ts`), not the
-  library's JSON envelope — a session's `index.html` is a navigation. Only the relay's
+  library's JSON envelope, since a session's `index.html` is a navigation. Only the relay's
   *own* envelope is rewritten: `decorateResponse` also carries the app's answers, so an
   app's own 404 page and its redirects pass through untouched.
 - **A CONNECT the relay page does not answer fails at 15 s, as a 504** (`src/connect-deadline.ts`,
@@ -249,7 +249,7 @@ too. What `src/sw.ts` adds is what the library cannot know:
   relay.
 - **The relay page talks to `registration.active`, not `navigator.serviceWorker.controller`.**
   Measured in Firefox 155: the first relay page on an origin is claimed and controlled,
-  but a later one — a second tab, or the same ghost reloaded — loads with the worker
+  but a later one (a second tab, or the same ghost reloaded) loads with the worker
   active and `controller` null. The library's relay page waits for a `controllerchange`
   that never comes, and the ghost's `REGISTER` is never answered.
 - **Same site, not only same parent.** Every session is on the registrable domain
@@ -258,12 +258,12 @@ too. What `src/sw.ts` adds is what the library cannot know:
   it is the same site. Nothing in `httpeers.net` relies on cookies today. If sessions
   ever run code that must not influence the other sites, move them to a separate
   registrable domain (the way Google uses `googleusercontent.com`) or put
-  `p.httpeers.net` on the Public Suffix List — change `SESSION_ZONE` / `GHOST_ZONE` in
+  `p.httpeers.net` on the Public Suffix List: change `SESSION_ZONE` / `GHOST_ZONE` in
   `src/policy.ts`, the Caddyfile block and the DNS record together.
 - **Storage is partitioned by the top-level site.** A ghost app on another *site* would
   get a session partitioned under its own site; a session opened top-level would not see
   the iframe's worker. With every ghost app on `httpeers.net` today, the frame and a
-  top-level visit share one partition — which is why the worker refuses a top-level
+  top-level visit share one partition, which is why the worker refuses a top-level
   visit rather than serving it.
 - **An app must not suppress its own `Referer`.** A `Referrer-Policy: no-referrer` on
   the app's pages, or `rel="noreferrer"` on its internal links, makes its own

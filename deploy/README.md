@@ -2,12 +2,15 @@
 
 ## What it is
 
-The production deployment of the mesh's services on one host: **five containers** — four on a
-single `httpeers_edge` network, fronted by Caddy, plus a STUN server on its own published port. Caddy terminates TLS for `*.httpeers.net` and
-`*.p.httpeers.net`, plus `cellb.dev` and `*.cellb.dev` (a second domain, served by the same
-`sites` app; `www.cellb.dev` redirects to the apex), and the project websites `httpeers.com` and
-`vcs.statewalker.com` (also `sites`; `www.httpeers.com`, `httpeers.org`, `www.httpeers.org` and
-`vcs.statewalker.org` redirect to them).
+The production deployment runs five containers on one host. Four share the `httpeers_edge`
+network behind Caddy; a STUN server publishes its own port. Caddy terminates TLS for these names:
+
+| Domain | Served by, or redirects to |
+|---|---|
+| `*.httpeers.net`, `*.p.httpeers.net` | `relay`, `rustfs` (`s3.httpeers.net`) and `sites`, which also serves the session shell |
+| `cellb.dev`, `*.cellb.dev` | `sites` (a second domain); `www.cellb.dev` redirects to `cellb.dev` |
+| `httpeers.com` | `sites` (the project website); `www.httpeers.com`, `httpeers.org` and `www.httpeers.org` redirect to it |
+| `vcs.statewalker.com` | `sites` (a project website); `vcs.statewalker.org` redirects to it |
 
 | Service | Image | What it is |
 |---|---|---|

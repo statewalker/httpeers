@@ -53,9 +53,13 @@ export default function httpeers(): StarlightPlugin {
                 editorBackground: "var(--code)",
                 terminalBackground: "var(--code)",
                 editorTabBarBackground: "var(--code)",
-                terminalTitlebarBackground: "var(--code)",
-                // The title bar shows the page's background: the theme's gray title is 3.6:1 there.
-                terminalTitlebarForeground: "var(--muted-foreground)",
+                // The title bar stays dark in both modes, as the code below it is (and theme.css).
+                terminalTitlebarBackground: "oklch(0.2 0.02 200)",
+                terminalTitlebarBorderBottomColor: "oklch(0.2 0.02 200)",
+                terminalTitlebarForeground: "oklch(0.75 0.02 200)",
+                terminalTitlebarDotsForeground: "oklch(0.55 0.02 200)",
+                // The active tab's top stripe in the site's teal, not the theme's orange-red.
+                editorActiveTabIndicatorTopColor: "var(--primary)",
                 frameBoxShadowCssValue: "none",
               },
             },

@@ -67,7 +67,11 @@ export async function run(out: Output) {
     const invitation = await hub.invitations.create(["member"], 10 * 60_000);
     out.log(`hub ${signer.mesh.slice(0, 16)}… creates invitation ${invitation.id}`);
     // What a member page scans. The deployed demos also put the relay's address in it.
-    out.html(qrSvg(`https://app.httpeers.net/?invite=${invitation.id}`));
+    // It exists only in this tab: the deployed app would ask the real hub, which never minted it.
+    const qr = qrSvg(`https://app.httpeers.net/?invite=${invitation.id}`);
+    out.html(
+      `<figure>${qr}<figcaption>For illustration: this invitation exists only in this tab.</figcaption></figure>`,
+    );
 
     let res = await fromAlice(signer.mesh, new Request("http://hub/.well-known/mesh"));
     expect(res.status >= 400, "a stranger may not read the mesh");
