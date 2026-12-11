@@ -112,26 +112,26 @@ catalogs:
       specifier: ^0.12.0
       version: 0.12.0
     '@statewalker/webrun-http-browser':
-      specifier: ^0.19.0
-      version: 0.19.0
+      specifier: ^0.20.0
+      version: 0.20.0
     '@statewalker/webrun-http-proxy':
       specifier: ^0.4.0
       version: 0.4.0
     '@statewalker/webrun-http-streams':
-      specifier: ^0.8.1
-      version: 0.8.2
-    '@statewalker/webrun-msgpack':
-      specifier: ^0.16.0
-      version: 0.16.0
-    '@statewalker/webrun-rpc':
-      specifier: ^0.17.0
-      version: 0.17.0
-    '@statewalker/webrun-streams':
-      specifier: ^0.6.1
-      version: 0.6.2
-    '@statewalker/webrun-streams-libp2p':
       specifier: ^0.9.0
       version: 0.9.0
+    '@statewalker/webrun-msgpack':
+      specifier: ^0.17.0
+      version: 0.17.0
+    '@statewalker/webrun-rpc':
+      specifier: ^0.18.0
+      version: 0.18.0
+    '@statewalker/webrun-streams':
+      specifier: ^0.7.0
+      version: 0.7.0
+    '@statewalker/webrun-streams-libp2p':
+      specifier: ^0.10.0
+      version: 0.10.0
     '@tailwindcss/vite':
       specifier: ^4.3.3
       version: 4.3.5
@@ -337,7 +337,7 @@ importers:
         version: 0.12.0
       '@statewalker/webrun-http-browser':
         specifier: 'catalog:'
-        version: 0.19.0
+        version: 0.20.0
       '@statewalker/webrun-http-proxy':
         specifier: 'catalog:'
         version: 0.4.0
@@ -486,7 +486,7 @@ importers:
         version: 0.2.6
       '@statewalker/webrun-http-browser':
         specifier: 'catalog:'
-        version: 0.19.0
+        version: 0.20.0
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1
@@ -608,7 +608,7 @@ importers:
     dependencies:
       '@statewalker/webrun-http-browser':
         specifier: 'catalog:'
-        version: 0.19.0
+        version: 0.20.0
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
@@ -716,13 +716,13 @@ importers:
         version: link:../httpeers-core
       '@statewalker/webrun-http-streams':
         specifier: 'catalog:'
-        version: 0.8.2
+        version: 0.9.0
       '@statewalker/webrun-rpc':
         specifier: 'catalog:'
-        version: 0.17.0
+        version: 0.18.0
       '@statewalker/webrun-streams':
         specifier: 'catalog:'
-        version: 0.6.2
+        version: 0.7.0
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
@@ -774,7 +774,7 @@ importers:
         version: link:../../apps/relay
       '@statewalker/webrun-http-browser':
         specifier: 'catalog:'
-        version: 0.19.0
+        version: 0.20.0
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -1008,19 +1008,19 @@ importers:
         version: link:../httpeers-core
       '@statewalker/webrun-http-streams':
         specifier: 'catalog:'
-        version: 0.8.2
+        version: 0.9.0
       '@statewalker/webrun-msgpack':
         specifier: 'catalog:'
-        version: 0.16.0
+        version: 0.17.0
       '@statewalker/webrun-rpc':
         specifier: 'catalog:'
-        version: 0.17.0
+        version: 0.18.0
       '@statewalker/webrun-streams':
         specifier: 'catalog:'
-        version: 0.6.2
+        version: 0.7.0
       '@statewalker/webrun-streams-libp2p':
         specifier: 'catalog:'
-        version: 0.9.0(@libp2p/interface@3.4.0)(@multiformats/multiaddr@13.0.3)(libp2p@3.5.2)
+        version: 0.10.0(@libp2p/interface@3.4.0)(@multiformats/multiaddr@13.0.3)(libp2p@3.5.2)
       libp2p:
         specifier: 'catalog:'
         version: 3.5.2
@@ -1103,7 +1103,7 @@ importers:
         version: 10.1.26
       '@statewalker/webrun-http-browser':
         specifier: 'catalog:'
-        version: 0.19.0
+        version: 0.20.0
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -3049,8 +3049,8 @@ packages:
   '@statewalker/webrun-files@0.12.0':
     resolution: {integrity: sha512-8Ygw0JjouDAJ2nNXx8plZkZQ/Pesfdmdtrsyi97sArvjAmzyZ4xZ2e3eyqXEt4MUlc6oG4Q7bVnOvzzQpVWMaA==}
 
-  '@statewalker/webrun-http-browser@0.19.0':
-    resolution: {integrity: sha512-WS86jZ9pc5B/E56FCJoFf92bV0BvW8rwETTCWnS8T8WMRUvr0rLlkPcURhvclaJDV/okne8FpquLobbpIw4kZQ==}
+  '@statewalker/webrun-http-browser@0.20.0':
+    resolution: {integrity: sha512-9LRZeiuiWFZtgdFFsT3DLdGnMtn3DOvHryrPhWPj1MINueTyunCJxVZw3xQX1+8hne3uA46YzOKDJhFRDN0pNQ==}
 
   '@statewalker/webrun-http-proxy@0.4.0':
     resolution: {integrity: sha512-BAZu320pSVDvMsdfNX6g2mmoEExEf8rXbCNGFsgLT7yV+WbAECZzVpdWgSOiT/Y83B9BMbpxm8RKuFoy77cl6A==}
@@ -3058,14 +3058,14 @@ packages:
   '@statewalker/webrun-http-streams@0.5.0':
     resolution: {integrity: sha512-3/dNpuDTffRsvYp2tLgag7J6pOcuvuUoIXS+aiV86FgHMw9iwxBmJYhHI/ZN3E3YoEp/ObhysJWQySrd6RafjA==}
 
-  '@statewalker/webrun-http-streams@0.8.2':
-    resolution: {integrity: sha512-bCEmDUSmXJmduNsn6eLj0Yv7HmfBNpNR3DUqA2Zndtd4Ct+WYVWlcxtblTQXH/eBRDoekRj8xyR1sJo5O3SRYw==}
+  '@statewalker/webrun-http-streams@0.9.0':
+    resolution: {integrity: sha512-CuXH5b4PSJ3PlLgxU5Zhkf70ZqTc8KIZP4jwFGmUndQhgYzhNsFoSgomE7qk/oOOGsQn8cUpra0hwgb5biE+QQ==}
 
   '@statewalker/webrun-msgpack@0.10.0':
     resolution: {integrity: sha512-X1EaPlxCtfo/A4aGjumwbPX94adXaz6UaG2a45MucVrYS/Yd9brPwmx1uoTrUyr8n2gwRMqOYRJWJK3O2TAiGQ==}
 
-  '@statewalker/webrun-msgpack@0.16.0':
-    resolution: {integrity: sha512-DmEfFHwfI4bwjNlGd1FiQNUL2nus6Ja0QG9FYbMsH7/rXa9PUTjFnClgIHf6DH0Qc/5DUjvJDtDB9Atf2TXu3g==}
+  '@statewalker/webrun-msgpack@0.17.0':
+    resolution: {integrity: sha512-sX0vutaPKJ7kdOy6f5DvR6MqYbvtIT8R6+Ay6oso+okPZjMAyvHZ8qykurKz4oQ+LytffPv7Mli9f8XtSMi/JQ==}
 
   '@statewalker/webrun-rpc@0.10.2':
     resolution: {integrity: sha512-li7QgZ7mA8XDuGnqI5wRKBy1Z5MUXB0PhjPZo9PE8azQzlZBMfX6N9BcTY3laV82O2EDcbpAVyynrHMh3m21BQ==}
@@ -3073,11 +3073,11 @@ packages:
   '@statewalker/webrun-rpc@0.11.0':
     resolution: {integrity: sha512-SBxXrUfYgJMM8FkkXt1pFJ288dvOHuS/4PdcDSq0vIUIt11S5pE10hXVjDD2KiWafykRpGsWceJKcb4rEIiDmA==}
 
-  '@statewalker/webrun-rpc@0.17.0':
-    resolution: {integrity: sha512-78gX3LIJ9v8ukd5aM8w3hBIPOjJrRCfUwluDUg6EH+WXbZsdaCpFNuMTFwW4wgv12Ju4h30M2EnzF07BjcoDlA==}
+  '@statewalker/webrun-rpc@0.18.0':
+    resolution: {integrity: sha512-uGpHWzkI3QcmLxuVKS2NMWZLUYxbHggvr1h1Qj6d/S9qJoUKfnKx4qY/fLes6MVJ+ZdYoNePMVqrFB7ifsLF1A==}
 
-  '@statewalker/webrun-streams-libp2p@0.3.0':
-    resolution: {integrity: sha512-rYvpTrPu4ZtvbttTIvk0kGA0AXtLR2kVU7GFv8xocSsXADOkqjySnUN5X0MBYMxRNOwtN+3WlT+T9tZlRItPFw==}
+  '@statewalker/webrun-streams-libp2p@0.10.0':
+    resolution: {integrity: sha512-LTuqYT87Z4Y+0xDS57hjmOhODP1aNy+cM406FTcn1UUnmB3/KpusUBlkGeXG4Lc/TmtXEr/scvLarIOrAMgZOQ==}
     peerDependencies:
       '@libp2p/interface': ^3.0.0
       '@multiformats/multiaddr': ^13.0.0
@@ -3086,8 +3086,8 @@ packages:
       libp2p:
         optional: true
 
-  '@statewalker/webrun-streams-libp2p@0.9.0':
-    resolution: {integrity: sha512-UHtcXBX4nrfDDvI63WQsSZHifUozy+4U7qM3akrwbadq5Pv3KPzLrRHRlD8Aog+2TkIsIj+eAiZ9+0lC5DJiqQ==}
+  '@statewalker/webrun-streams-libp2p@0.3.0':
+    resolution: {integrity: sha512-rYvpTrPu4ZtvbttTIvk0kGA0AXtLR2kVU7GFv8xocSsXADOkqjySnUN5X0MBYMxRNOwtN+3WlT+T9tZlRItPFw==}
     peerDependencies:
       '@libp2p/interface': ^3.0.0
       '@multiformats/multiaddr': ^13.0.0
@@ -3102,8 +3102,8 @@ packages:
   '@statewalker/webrun-streams@0.3.0':
     resolution: {integrity: sha512-yA2tPT5N/IAvkXK9i8cfknKEP44KheFfjWNvTa//rC6mcKhG7MWF/z2oa0Hlkes7pvXkAOoCL3qGk1Nnfxu+bg==}
 
-  '@statewalker/webrun-streams@0.6.2':
-    resolution: {integrity: sha512-MF3gqrjPi5wdgvgtWHd4IuTgjPr0vEU23Mugf4pL+nw3ufYFT58HgT8o86bPAyuvtM8KcDavyCE24iBhjqiMjg==}
+  '@statewalker/webrun-streams@0.7.0':
+    resolution: {integrity: sha512-+EDRDhE5i41m1ZQmuY0jZDUxyaL7XxYOuTW8/B+tlKEZnf8p6r4VuobGS6m/Qidr+ElonXrDlAPRe21DoH9LBA==}
 
   '@tailwindcss/node@4.3.5':
     resolution: {integrity: sha512-yT53FzV4ke0cr/BguDxhWMpm5MJu1O2muzk+tKw6lKHjODAsYArBbWwFbJiaksfzFv1tpkO9QHGzmfs1hJT66g==}
@@ -6918,11 +6918,11 @@ snapshots:
 
   '@statewalker/webrun-files@0.12.0': {}
 
-  '@statewalker/webrun-http-browser@0.19.0':
+  '@statewalker/webrun-http-browser@0.20.0':
     dependencies:
-      '@statewalker/webrun-http-streams': 0.8.2
-      '@statewalker/webrun-rpc': 0.17.0
-      '@statewalker/webrun-streams': 0.6.2
+      '@statewalker/webrun-http-streams': 0.9.0
+      '@statewalker/webrun-rpc': 0.18.0
+      '@statewalker/webrun-streams': 0.7.0
       idb-keyval: 6.3.0
 
   '@statewalker/webrun-http-proxy@0.4.0': {}
@@ -6931,17 +6931,17 @@ snapshots:
     dependencies:
       '@statewalker/webrun-streams': 0.3.0
 
-  '@statewalker/webrun-http-streams@0.8.2':
+  '@statewalker/webrun-http-streams@0.9.0':
     dependencies:
-      '@statewalker/webrun-streams': 0.6.2
+      '@statewalker/webrun-streams': 0.7.0
 
   '@statewalker/webrun-msgpack@0.10.0':
     dependencies:
       '@statewalker/webrun-rpc': 0.11.0
 
-  '@statewalker/webrun-msgpack@0.16.0':
+  '@statewalker/webrun-msgpack@0.17.0':
     dependencies:
-      '@statewalker/webrun-rpc': 0.17.0
+      '@statewalker/webrun-rpc': 0.18.0
 
   '@statewalker/webrun-rpc@0.10.2':
     dependencies:
@@ -6951,9 +6951,19 @@ snapshots:
     dependencies:
       '@statewalker/webrun-streams': 0.3.0
 
-  '@statewalker/webrun-rpc@0.17.0':
+  '@statewalker/webrun-rpc@0.18.0':
     dependencies:
-      '@statewalker/webrun-streams': 0.6.2
+      '@statewalker/webrun-streams': 0.7.0
+
+  '@statewalker/webrun-streams-libp2p@0.10.0(@libp2p/interface@3.4.0)(@multiformats/multiaddr@13.0.3)(libp2p@3.5.2)':
+    dependencies:
+      '@libp2p/interface': 3.4.0
+      '@multiformats/multiaddr': 13.0.3
+      '@statewalker/webrun-msgpack': 0.17.0
+      '@statewalker/webrun-rpc': 0.18.0
+      '@statewalker/webrun-streams': 0.7.0
+    optionalDependencies:
+      libp2p: 3.5.2
 
   '@statewalker/webrun-streams-libp2p@0.3.0(@libp2p/interface@3.4.0)(@multiformats/multiaddr@13.0.3)(libp2p@3.5.2)':
     dependencies:
@@ -6963,21 +6973,11 @@ snapshots:
     optionalDependencies:
       libp2p: 3.5.2
 
-  '@statewalker/webrun-streams-libp2p@0.9.0(@libp2p/interface@3.4.0)(@multiformats/multiaddr@13.0.3)(libp2p@3.5.2)':
-    dependencies:
-      '@libp2p/interface': 3.4.0
-      '@multiformats/multiaddr': 13.0.3
-      '@statewalker/webrun-msgpack': 0.16.0
-      '@statewalker/webrun-rpc': 0.17.0
-      '@statewalker/webrun-streams': 0.6.2
-    optionalDependencies:
-      libp2p: 3.5.2
-
   '@statewalker/webrun-streams@0.2.3': {}
 
   '@statewalker/webrun-streams@0.3.0': {}
 
-  '@statewalker/webrun-streams@0.6.2': {}
+  '@statewalker/webrun-streams@0.7.0': {}
 
   '@tailwindcss/node@4.3.5':
     dependencies:
