@@ -20,7 +20,7 @@
     "@statewalker/httpeers-core": "workspace:^",
     "@statewalker/httpeers-hub": "workspace:^",
     "@statewalker/httpeers-qr": "workspace:^",
-    "@statewalker/webrun-biscuit": "workspace:^"
+    "@statewalker/webrun-biscuit": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

@@ -7,7 +7,7 @@ Every peer decides for itself who may call it. A **hub** signs membership tokens
 called verifies the token, binds it to the caller the transport proved, and evaluates its _own_
 policy. No server is asked at request time. This page describes what
 [httpeers-access](/docs/packages/httpeers-access/) and
-[webrun-biscuit](/docs/packages/webrun-biscuit/) implement, and says plainly what they do not.
+[webrun-biscuit](https://github.com/statewalker/webrun-capabilities/tree/main/packages/webrun-biscuit) implement, and says plainly what they do not.
 
 <a id="tokens"></a>
 

@@ -83,7 +83,7 @@
           "label": "httpeers-person"
         },
         {
-          "page": "docs/packages/webrun-biscuit",
+          "link": "https://github.com/statewalker/webrun-capabilities/tree/main/packages/webrun-biscuit",
           "label": "webrun-biscuit"
         },
         {
@@ -187,7 +187,6 @@
     "tools/publish/README.md": "docs/publish",
     "packages/httpeers-core/README.md": "docs/packages/httpeers-core",
     "packages/httpeers-person/README.md": "docs/packages/httpeers-person",
-    "packages/webrun-biscuit/README.md": "docs/packages/webrun-biscuit",
     "packages/httpeers-access/README.md": "docs/packages/httpeers-access",
     "packages/httpeers-bridge/README.md": "docs/packages/httpeers-bridge",
     "packages/httpeers-libp2p/README.md": "docs/packages/httpeers-libp2p",
