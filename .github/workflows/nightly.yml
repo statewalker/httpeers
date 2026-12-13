@@ -6,7 +6,6 @@ name: Nightly
 #     runs per pull request),
 #   - @statewalker/httpeers-share `test:e2e` (the Bridge under node, bun and deno),
 #   - @statewalker/httpeers-hub-daemon `test:ui` (the hub's pages in Chromium),
-#   - @statewalker/webrun-biscuit `test:cross` (against the reference implementation, WASM).
 # A failure opens one `bug` + `ci-baseline` issue here; later failures comment on it while it is
 # open.
 #

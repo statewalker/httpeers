@@ -12,7 +12,7 @@ the rest as you need it.
 | --- | --- | --- |
 | [`@statewalker/httpeers-core`](/docs/packages/httpeers-core/) | The handler contract, the mount router, the identity and token headers. No dependencies. | 0 |
 | [`@statewalker/httpeers-person`](/docs/packages/httpeers-person/) | Person keys, the statements they sign, and the link code two devices show. No dependencies. | 0 |
-| [`@statewalker/webrun-biscuit`](/docs/packages/webrun-biscuit/) | Biscuit tokens in pure TypeScript: codec, signatures, Datalog, authorizer. | 0 |
+| [`@statewalker/webrun-biscuit`](https://github.com/statewalker/webrun-capabilities/tree/main/packages/webrun-biscuit) | Biscuit tokens in pure TypeScript: codec, signatures, Datalog, authorizer. Not part of httpeers: it lives in [statewalker/webrun-capabilities](https://github.com/statewalker/webrun-capabilities/tree/main/packages). | 0 |
 | [`@statewalker/httpeers-qr`](/docs/packages/httpeers-qr/) | Invitations as QR codes: pure encode and decode, plus a browser camera scanner. | 0 |
 | [`@statewalker/httpeers-access`](/docs/packages/httpeers-access/) | Who is calling, and may they: Biscuit tokens, Datalog policy, revocation, one middleware (`withAccess`). | 1 |
 | [`@statewalker/httpeers-bridge`](/docs/packages/httpeers-bridge/) | HTTP over any duplex, both directions, with no transport in it. `./ports` runs a mesh over `MessageChannel`. | 1 |

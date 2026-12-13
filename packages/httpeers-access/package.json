@@ -46,7 +46,7 @@
   },
   "dependencies": {
     "@statewalker/httpeers-core": "workspace:^",
-    "@statewalker/webrun-biscuit": "workspace:^",
+    "@statewalker/webrun-biscuit": "catalog:",
     "multiformats": "catalog:"
   },
   "devDependencies": {

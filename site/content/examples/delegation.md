@@ -41,7 +41,7 @@ This is the whole module the button runs
 ([on GitHub](https://github.com/statewalker/httpeers/blob/HEAD/site/lib/examples/delegation.ts)).
 It imports the packages as any application would:
 
-- [`@statewalker/webrun-biscuit`](/docs/packages/webrun-biscuit/)
+- [`@statewalker/webrun-biscuit`](https://github.com/statewalker/webrun-capabilities/tree/main/packages/webrun-biscuit)
 - [`@statewalker/httpeers-access`](/docs/packages/httpeers-access/)
 - [`@statewalker/httpeers-core`](/docs/packages/httpeers-core/)
 - [`@statewalker/httpeers-bridge`](/docs/packages/httpeers-bridge/)
