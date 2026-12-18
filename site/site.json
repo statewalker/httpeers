@@ -153,10 +153,6 @@
           "label": "LLM appliance"
         },
         {
-          "page": "docs/apps/llm-chat",
-          "label": "LLM chat"
-        },
-        {
           "page": "docs/apps/demos",
           "label": "Demo sites"
         }
@@ -201,7 +197,6 @@
     "apps/session-shell/README.md": "docs/apps/session-shell",
     "apps/hub/README.md": "docs/apps/hub",
     "deploy/llm-appliance/README.md": "docs/apps/llm-appliance",
-    "apps/llm-chat/README.md": "docs/apps/llm-chat",
     "apps/demos/README.md": "docs/apps/demos"
   },
   "check": "lib/check.ts",

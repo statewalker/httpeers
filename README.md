@@ -13,7 +13,7 @@ edge. This repository holds both halves:
   pages that run on them: the circuit relay (`relay.httpeers.net`), the
   static-site host (`*.httpeers.net`), the session shell (`*.p.httpeers.net`),
   the S3 storage behind them (`s3.httpeers.net`), the ingress, the Node hub
-  daemon with its LLM appliance, the LLM chat and the demo pages.
+  daemon with its LLM appliance, and the demo pages.
 
 **Read the [security model](docs/security-model.md) before building on it.**
 
@@ -26,7 +26,6 @@ apps/sites/            the static-site host: one site per storage prefix, and it
 apps/session-shell/    the empty session every <random>.p.httpeers.net serves
 apps/hub/              the Node hub daemon (identity, rules, service modules, admin UI), and its image
 apps/appliance-prepare/ hardware probe and config generator for the local-model LLM appliance
-apps/llm-chat/         the chat page: standalone (index.html) or over the mesh (mesh.html)
 apps/demos/            the demo sites: hub, app, images, proxy
 deploy/                the production compose stack, the Caddyfile, the ingress image
 deploy/llm-appliance/  hub + LiteLLM + Postgres + Traefik, locally or on the server
@@ -92,8 +91,11 @@ RELAY_REQUIRE_ANNOUNCE=false pnpm --filter @statewalker/httpeers-relay dev
 
 Each app's README says how to run it: [relay](apps/relay/README.md),
 [sites](apps/sites/README.md), [session shell](apps/session-shell/README.md),
-[hub](apps/hub/README.md), [llm-chat](apps/llm-chat/README.md),
-[demos](apps/demos/README.md).
+[hub](apps/hub/README.md), [demos](apps/demos/README.md).
+
+The LLM chat page that used to live in `apps/llm-chat` is retired. Its successors are
+[statewalker-platform's apps](https://github.com/statewalker/statewalker-platform/tree/main/apps): `chat` and `assistant` (an LLM chat through the
+platform's model proxy and harness) and `peershare` (chat across peers).
 
 ### Deployment: merging to `main` publishes images
 

@@ -215,8 +215,8 @@ bearing on what the blob is or what can redeem it.
 
 Once a client has joined with the blob, it does not need to be told what
 services this hub offers — it **discovers** them from the hub's own
-advertisements and OpenAPI document. `apps/llm-chat/src/mesh/discover.ts`
-is the chat app doing exactly that: the LLM service's base URL, its API key
+advertisements and OpenAPI document. The chat page (once `apps/llm-chat`, now
+retired from this repository) did exactly that: the LLM service's base URL, its API key
 header and its dashboard URL all come from `GET
 /peers/<hubPeerId>/llm/openapi.json` (`servers[0].url`,
 `components.securitySchemes.llmKey.name`, an `x-httpeers-entry` extension),
@@ -435,7 +435,7 @@ E2E_ARTIFACTS=/tmp/llm-e2e node deploy/llm-appliance/e2e/e2e.mjs --local
 ```
 
 It prints `PASS`/`FAIL`/`SKIP` per step and never prints a credential. Read `e2e/README.md` first
-for its prerequisites (a Playwright install resolvable from `apps/llm-chat`, a matching Playwright
+for its prerequisites (a Playwright install resolvable from `apps/hub`, a matching Playwright
 Docker image, a free `127.0.0.1:3100`) and for what it leaves behind: **each run adds members to
 the hub and does not clean them up**, so snapshot `GET /hub/api/members` before a run against
 anything you care about, and revoke the leftovers afterwards.

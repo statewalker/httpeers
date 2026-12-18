@@ -121,7 +121,7 @@ device by scanning its invitation: [hub.httpeers.net](https://hub.httpeers.net/)
 <div class="hp-card"><p class="hp-card-title">Serving your resources</p><p>A tab, a phone or a process serves a gallery, a search index or a local model. You choose what to advertise; your policy gates callers.</p></div>
 <div class="hp-card"><p class="hp-card-title">Sharing a local HTTP service</p><p>httpeers-share puts a service running on your machine in front of invited guests, with probes, an invite link and WebSockets over the mesh.</p></div>
 <div class="hp-card"><p class="hp-card-title">A peer's app, isolated</p><p>Open another peer's app in a session origin of its own (<code>&lt;random&gt;.p.httpeers.net</code>): its own storage and worker, reaching only that peer at its root.</p></div>
-<div class="hp-card"><p class="hp-card-title">Local models for a household or a team</p><p>The hub daemon's LLM appliance serves an OpenAI-compatible API to members; the chat page reaches it over the mesh.</p></div>
+<div class="hp-card"><p class="hp-card-title">Local models for a household or a team</p><p>The hub daemon's LLM appliance serves an OpenAI-compatible API to members over the mesh.</p></div>
 <div class="hp-card"><p class="hp-card-title">Tests without a network</p><p>The bridge runs the same mesh logic over MessagePorts, so peers, hubs and policies are tested in one process with no relay.</p></div>
 </div>
 

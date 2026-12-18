@@ -6,8 +6,7 @@
  * NOTHING HERE TOUCHES THE PUBLIC INTERNET. Same shape as `tests/daemon.test.ts`:
  * an in-process relay on loopback, and a relay document served from a local
  * HTTP server. This is a plain script, not a vitest file, and it imports the
- * BUILT `dist/` (like `apps/llm-chat/scripts/smoke.mjs` imports its `dist/`)
- * because a real browser needs a real static build (`dist-ui/`) to open —
+ * BUILT `dist/` because a real browser needs a real static build (`dist-ui/`) to open —
  * there is no point running this against transpiled-on-the-fly source.
  *
  * THE DOOR ONLY ANSWERS ITS PROXY. The browser plays Traefik's part: every

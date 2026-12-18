@@ -18,12 +18,13 @@ running on this machine. The results of the last recorded run are in `RESULTS.md
   The script reads `../.env` for `ADMIN_USER`/`ADMIN_PASSWORD` (the Traefik door's basic auth)
   and `UI_USERNAME`/`UI_PASSWORD` (LiteLLM's dashboard login). `HUB_JOIN_PAGE_URL` should be the
   published page; when it is, the hub's own invitation `link` is used as the join URL.
-- **The llm-chat build is published** to the page URL (`apps/llm-chat`, `pnpm run build`, then
-  the contents of `dist/` — `index.html`, `mesh.html`, `sw.js`, `assets/` — at the domain root).
-  The ServiceWorker must be served as `/sw.js` with a JavaScript content type.
-- **Dependencies are installed** for `apps/llm-chat`: Playwright is resolved from there, because
+- **The chat page is published** at the page URL, with its ServiceWorker served as `/sw.js` with a
+  JavaScript content type. Its source, `apps/llm-chat`, is retired from this repository (see
+  [statewalker-platform's apps](https://github.com/statewalker/statewalker-platform/tree/main/apps) for its successors); the run drives
+  whatever is already published there.
+- **Dependencies are installed** for `apps/hub`: Playwright is resolved from there, because
   `deploy/` is not a workspace package. The host needs its Chromium
-  (`pnpm --filter @statewalker/httpeers-llm-chat exec playwright install chromium` if missing).
+  (`pnpm --filter @statewalker/httpeers-hub-daemon exec playwright install chromium` if missing).
 - **Docker can run** `mcr.microsoft.com/playwright:v1.63.0-noble` (pulled on first use), and the
   image's Playwright version matches the host's (`1.63.0`); `chromium.connect` refuses a mismatch.
 - **The host port for run-server is free** (`127.0.0.1:3100` by default; `E2E_PW_PORT` changes

@@ -112,9 +112,6 @@ function JoinWidgetView({ session, state, compact }: Props) {
 }
 ```
 
-`apps/llm-chat/src/mesh/join-widget.tsx` is this wrapper. It lives in `mesh/` because the
-boundary test keeps httpeers out of everything the standalone page reaches.
-
 ## Internals
 
 ### The QR scanner loads on the first scan
@@ -262,7 +259,7 @@ built. After changing `src/`:
 
 ```sh
 pnpm --filter @statewalker/httpeers-join build     # or: pnpm turbo build
-pnpm --filter @statewalker/httpeers-llm-chat build # and/or the demos
+pnpm --filter @statewalker/httpeers-demos build    # the pages that bundle it
 ```
 
 Then check that the page's bundle hash changed. If it did not, the change did not reach the
@@ -291,9 +288,8 @@ pnpm --filter @statewalker/httpeers-join test   # build, typecheck, vitest
 - `tests/import.test.ts` (Node, no DOM): the built entry imports and exports the widget, and the
   camera library is loaded only by a dynamic `import()`.
 
-Nothing here drives a real camera or a real hub. That is covered by the apps' Playwright smokes
-(`apps/demos/scripts/join-smoke.mjs`, `apps/llm-chat/scripts/mesh-smoke.mjs`), which join through
-this widget.
+Nothing here drives a real camera or a real hub. That is covered by the demos' Playwright smoke
+(`apps/demos/scripts/join-smoke.mjs`), which joins through this widget.
 
 ## License
 

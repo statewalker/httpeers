@@ -5,8 +5,8 @@
  *   node deploy/llm-appliance/e2e/e2e.mjs --local
  *
  * See README.md next to this file for the prerequisites. In short: the appliance is running from
- * `deploy/llm-appliance` (its `.env` holds the door and dashboard credentials), the llm-chat build
- * is published to the page URL, Docker can run the Playwright image, and `apps/llm-chat` has its
+ * `deploy/llm-appliance` (its `.env` holds the door and dashboard credentials), the chat page
+ * is published to the page URL, Docker can run the Playwright image, and `apps/hub` has its
  * dependencies installed (Playwright is resolved from there; `deploy/` is not a workspace package).
  *
  * `--local` drives the same steps against a locally prepared appliance (local-model backend, see
@@ -76,7 +76,7 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, "..", "..", "..");
-const { chromium } = createRequire(join(REPO, "apps", "llm-chat", "package.json"))("playwright");
+const { chromium } = createRequire(join(REPO, "apps", "hub", "package.json"))("playwright");
 
 /** A locally prepared appliance (local-model backend) rather than the server. See the file doc. */
 const LOCAL = process.argv.slice(2).includes("--local");

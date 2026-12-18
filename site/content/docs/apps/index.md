@@ -14,8 +14,10 @@ app on your machine.
 | [Session shell](/docs/apps/session-shell/) | The empty session every `<random>.p.httpeers.net` serves: an origin of its own for running a peer's app isolated. |
 | [Hub daemon](/docs/apps/hub/) | A hub as a Node process: identity, rules, service modules and an admin UI. |
 | [LLM appliance](/docs/apps/llm-appliance/) | The hub daemon with LiteLLM, Postgres and Traefik: an OpenAI-compatible API for the mesh's members, on a workstation or a server. |
-| [LLM chat](/docs/apps/llm-chat/) | The chat page, standalone or over the mesh. |
 | [Demo sites](/docs/apps/demos/) | The hub, images, app and proxy demos on `*.httpeers.net`, which form one mesh over the relay. |
+
+The LLM chat page is retired; [statewalker-platform's apps](https://github.com/statewalker/statewalker-platform/tree/main/apps) (`chat`, `assistant`,
+`peershare`) replace it.
 
 The production host that serves the relay, the sites and the session shell is described in
 [Deploying httpeers.net](/docs/deploy/).

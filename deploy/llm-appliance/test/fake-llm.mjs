@@ -1,8 +1,8 @@
 /**
  * A fake OpenAI-compatible upstream for the local smoke test
  * (compose.test.yml's `fake-llm` service) — LiteLLM calls this, not a
- * browser, so unlike `apps/llm-chat/scripts/fake-llm.mjs` (which this is
- * adapted from) there is no CORS and no API-key check: LiteLLM is configured
+ * browser, so unlike the fake the retired `apps/llm-chat` used (which this
+ * is adapted from) there is no CORS and no API-key check: LiteLLM is configured
  * with `api_key: "x"` for this model (compose.test.yml's `register-model`),
  * and this never verifies it.
  *
