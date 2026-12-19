@@ -17,6 +17,24 @@ edge. This repository holds both halves:
 
 **Read the [security model](docs/security-model.md) before building on it.**
 
+## Used by the platform
+
+The demo pages in `apps/demos/` show the mesh on its own. These
+[statewalker-platform](https://github.com/statewalker/statewalker-platform) apps use it inside a
+product:
+
+| Platform app | Fragments using httpeers | What it shows |
+| --- | --- | --- |
+| [PeerShare](https://github.com/statewalker/statewalker-platform/tree/main/apps/peershare) | [`org.statewalker.peershare`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.peershare) | The member's page as the hub of a mesh: Guests invited by link, HTTP services on the member's machine shared with them, each opened in a session origin of its own. |
+| [File sync](https://github.com/statewalker/statewalker-platform/tree/main/apps/file-sync) | [`org.statewalker.peershare`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.peershare), [`system.peers`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/system.peers), [`org.statewalker.file-sync`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.file-sync) | A folder shared with another machine of the mesh and kept in sync by git, which reaches the other machine's runtime through the platform's edge over httpeers. |
+| [Code studio](https://github.com/statewalker/statewalker-platform/tree/main/apps/code-studio) | the same three | Projects shared and kept in sync with peers, beside the editor, build and git. |
+| [Files](https://github.com/statewalker/statewalker-platform/tree/main/apps/files) | [`system.peers`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/system.peers) | `system.peers` in its catalog, to add while it runs: then the peers its owner lists may call its runtime over the mesh. |
+
+The platform's edge across the mesh is
+[`core.edge-peers`](https://github.com/statewalker/statewalker-platform/tree/main/packages/core.edge-peers):
+a host serves the edge to its mesh's members (membership checked by `httpeers-access`), and a
+peer's `fetch()` reaches another peer's runtimes that admit it.
+
 ## Layout
 
 ```
