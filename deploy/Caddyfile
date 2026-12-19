@@ -198,6 +198,13 @@ vcs.statewalker.org {
 	redir https://vcs.statewalker.com{uri} permanent
 }
 
+# platform.statewalker.com: the StateWalker Platform site (statewalker/statewalker-platform
+# site/). DNS at Cloudflare, DNS only (grey cloud), as vcs.statewalker.com; the record must
+# resolve to this server before this block is deployed.
+platform.statewalker.com {
+	reverse_proxy sites:3000
+}
+
 # stats.statewalker.com: Umami, the project sites' visitor statistics (deploy/umami/, its own
 # compose project on the edge network). It serves the tracker script (/script.js) that every site
 # loads and takes the events (/api/send), so a site's `_headers` CSP names this host in
