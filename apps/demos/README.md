@@ -1,5 +1,9 @@
 # @statewalker/httpeers-demos
 
+## Used by the platform
+
+The [PeerShare](https://github.com/statewalker/statewalker-platform/tree/main/apps/peershare) app of statewalker-platform shows what these pages show, as one product: through its [`org.statewalker.peershare`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/org.statewalker.peershare) fragment the member's page is the hub of a mesh, invites Guests by link, and shares HTTP services on the member's machine, each opened in a session origin of its own. The [File sync](https://github.com/statewalker/statewalker-platform/tree/main/apps/file-sync) app reaches another machine's runtime over the mesh through [`system.peers`](https://github.com/statewalker/statewalker-platform/tree/main/fragments/system.peers) and the platform's edge ([`core.edge-peers`](https://github.com/statewalker/statewalker-platform/tree/main/packages/core.edge-peers)).
+
 ## What it is
 
 Four static pages on four origins that form one mesh — the deployed
