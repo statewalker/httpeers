@@ -1,5 +1,17 @@
 # @statewalker/httpeers-member
 
+## 0.9.3
+
+### Patch Changes
+
+- Release of the changes since the last published version:
+  
+  - files changed: README.md
+- Updated dependencies
+- Updated dependencies [2a83ddf]
+  - @statewalker/httpeers-libp2p@0.8.2
+  - @statewalker/httpeers-access@0.2.1
+
 ## 0.9.2
 
 ### Patch Changes
