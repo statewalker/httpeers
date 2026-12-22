@@ -1,5 +1,15 @@
 # @statewalker/httpeers-join
 
+## 0.9.3
+
+### Patch Changes
+
+- Release of the changes since the last published version:
+  
+  - files changed: README.md
+- Updated dependencies
+  - @statewalker/httpeers-member@0.9.3
+
 ## 0.9.2
 
 ### Patch Changes
