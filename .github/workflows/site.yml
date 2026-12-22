@@ -44,7 +44,7 @@ jobs:
     with:
       domain: httpeers.com
       preview-name: httpeers
-      site-astro-version: "^0.3.0"
+      site-astro-version: "^0.4.0"
       # The cells import the workspace's packages, whose exports point at dist/.
       setup: pnpm --filter "@statewalker/httpeers-site^..." run build
     secrets: inherit
