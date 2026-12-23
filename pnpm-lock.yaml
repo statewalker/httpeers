@@ -171,9 +171,6 @@ catalogs:
     happy-dom:
       specifier: ^21.0.4
       version: 21.0.4
-    hono:
-      specifier: ^4.13.12
-      version: 4.13.23
     html5-qrcode:
       specifier: ^2.3.8
       version: 2.3.8
@@ -337,7 +334,7 @@ importers:
         version: 0.4.0
       hono:
         specifier: 'catalog:'
-        version: 4.13.23
+        version: 4.13.26
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
@@ -368,7 +365,7 @@ importers:
         version: 8.0.1
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@4.13.23)
+        version: 2.1.11(hono@4.13.26)
       '@libp2p/circuit-relay-v2':
         specifier: 'catalog:'
         version: 4.2.18
@@ -630,7 +627,7 @@ importers:
         version: 3.1179.0
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@4.13.23)
+        version: 2.1.11(hono@4.13.26)
       '@statewalker/webrun-files':
         specifier: 'catalog:'
         version: 0.12.1
@@ -645,7 +642,7 @@ importers:
         version: 0.12.2(@aws-sdk/client-s3@3.1179.0)
       hono:
         specifier: 'catalog:'
-        version: 4.13.23
+        version: 4.13.26
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
@@ -910,7 +907,7 @@ importers:
         version: link:../httpeers-core
       hono:
         specifier: 'catalog:'
-        version: 4.13.23
+        version: 4.13.26
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
@@ -1164,7 +1161,7 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@4.13.23)
+        version: 2.1.11(hono@4.13.26)
       '@statewalker/httpeers-core':
         specifier: workspace:^
         version: link:../httpeers-core
@@ -1179,7 +1176,7 @@ importers:
         version: 0.4.0
       hono:
         specifier: 'catalog:'
-        version: 4.13.23
+        version: 4.13.26
       ws:
         specifier: 'catalog:'
         version: 8.23.1
@@ -3740,8 +3737,8 @@ packages:
   hast-util-whitespace@3.0.0:
     resolution: {integrity: sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw==}
 
-  hono@4.13.23:
-    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
+  hono@4.13.26:
+    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
     engines: {node: '>=16.9.0'}
 
   html-encoding-sniffer@7.0.0:
@@ -5344,9 +5341,9 @@ snapshots:
 
   '@fontsource-variable/jetbrains-mono@5.3.0': {}
 
-  '@hono/node-server@2.1.11(hono@4.13.23)':
+  '@hono/node-server@2.1.11(hono@4.13.26)':
     dependencies:
-      hono: 4.13.23
+      hono: 4.13.26
 
   '@img/colour@1.1.0': {}
 
@@ -7491,7 +7488,7 @@ snapshots:
     dependencies:
       '@types/hast': 3.0.5
 
-  hono@4.13.23: {}
+  hono@4.13.26: {}
 
   html-encoding-sniffer@7.0.0(@noble/hashes@2.4.0):
     dependencies:
