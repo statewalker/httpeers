@@ -26,6 +26,7 @@ import type { Peer } from "@statewalker/httpeers-libp2p";
 import { mountEdge } from "@statewalker/httpeers-member/browser";
 import { startBrowserHub } from "@statewalker/httpeers-member/browser-hub";
 import { hubEdgeDispatch } from "./hub-edge.js";
+import { keepSelfToken, type SelfToken } from "./self-token.js";
 
 /** Coarse lifecycle states the page renders progress against; ordered, each passed once. */
 export type HubState =
@@ -98,12 +99,14 @@ export async function startHub(init: StartHubInit): Promise<HubHandle> {
     },
   });
 
+  let selfToken: SelfToken | undefined;
   try {
     onState("mounting-edge");
     // The hub mints a token FOR ITSELF: its own endpoints sit behind the same
     // guard as everyone else's, so a hub with no token could not read its own
     // mesh view through its own edge.
-    const selfToken = await base.mintSelfToken(["admin"]);
+    const own = await keepSelfToken(() => base.mintSelfToken(["admin"]));
+    selfToken = own;
     // `hubEdgeDispatch`, not a bare `createEdgeDispatch`: the self-token alone
     // fails its own peer binding on a local request (httpeers#165). Only the
     // page's own calls, made with `asHub`, are bound to the hub.
@@ -113,7 +116,7 @@ export async function startHub(init: StartHubInit): Promise<HubHandle> {
         key: init.key,
         selfPeerId: base.peerId,
         dispatch: base.peer.dispatch,
-        token: () => selfToken,
+        token: own.current,
       }),
     });
 
@@ -131,11 +134,13 @@ export async function startHub(init: StartHubInit): Promise<HubHandle> {
       roles: () => base.roles(),
       async stop() {
         onState("stopped");
+        own.stop();
         await edge.stop().catch(() => {});
         await base.stop();
       },
     };
   } catch (error) {
+    selfToken?.stop();
     await base.stop();
     throw error;
   }

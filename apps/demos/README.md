@@ -6,9 +6,16 @@ The [PeerShare](https://github.com/statewalker/statewalker-platform/tree/main/ap
 
 ## What it is
 
-Four static pages on four origins that form one mesh — the deployed
-demonstration of the httpeers libraries. Private: built and published as sites,
-never to npm.
+The deployed demonstration of the httpeers libraries. Private: built and
+published as sites, never to npm. Two **scenarios** are for visitors who have
+never heard of httpeers; four **technical pages** are for developers.
+
+| Scenario | Domains | What a visitor does |
+|---|---|---|
+| `photo` | photo.httpeers.net, photo-guest.httpeers.net | scans a code on the computer and sends it a photo from the phone |
+| `album` | album.httpeers.net, album-guest.httpeers.net | opens an album, invites people, and sees everyone's photos, each served from its owner's device |
+
+The technical pages are four origins that form one mesh:
 
 | Page | Domain | What it is |
 |---|---|---|
@@ -22,6 +29,8 @@ never to npm.
 | Path | What it is |
 |---|---|
 | `src/<page>/index.html`, `src/<page>/main.ts` | one entry per page |
+| `src/photo/`, `src/album/` | the scenarios, in React: `*-view.tsx` only draws what it is given, the file beside it holds the session |
+| `src/ui/` | their shared parts: Tailwind theme, shadcn/ui primitives, the QR code, the connection pill |
 | `vite.<page>.config.ts`, `vite.shared.ts` | one Vite build per page |
 | `src/shared/` | the browser-tab hub runtime, search, the image gallery, the proxy upstream, `session-frame.ts`, `demo-spa.ts` |
 | `public/reset.html` | the per-origin reset page |
@@ -32,14 +41,18 @@ never to npm.
 1. Build the workspace packages the pages bundle: `pnpm turbo build` at the
    repository root.
 2. `pnpm --filter @statewalker/httpeers-demos dev:hub` (or `dev:images`,
-   `dev:app`, `dev:proxy`) for one page, or
-   `pnpm --filter @statewalker/httpeers-demos build` for all four into
+   `dev:app`, `dev:proxy`, `dev:photo`, `dev:album`) for one page, or
+   `pnpm --filter @statewalker/httpeers-demos build` for all of them into
    `dist/<page>/`.
 3. `pnpm --filter @statewalker/httpeers-demos join-smoke` — the check that
    matters: it serves the **built** pages from four local ports (four origins)
    and drives a real join over a real WebRTC circuit through
    `relay.httpeers.net`, which must be up. With `JOIN_SMOKE_RELAY_DOC=<file>` it
    uses a relay on this machine: the file is that relay's `RELAY_BOOTSTRAP_PATH`.
+
+4. `pnpm --filter @statewalker/httpeers-demos scenario-smoke` — the same for the
+   scenarios: a computer and a phone, then Anna, Ben and Carol, each in a browser
+   profile of their own. `SCENARIO_SHOTS=<dir>` keeps a picture of every step.
 
 To publish, from `apps/demos`:
 
@@ -59,6 +72,15 @@ once.
 A ServiceWorker's scope is an origin, and the edge that routes mesh calls is a
 ServiceWorker. Four pages on one origin would share one worker and prove
 nothing.
+
+### A scenario is one build on two origins
+
+Whoever starts opens `photo.` and every invitation opens `photo-guest.`
+(`src/shared/scenario-link.ts`). An identity and a ServiceWorker belong to an
+origin, so a visitor with one device can play both parts in two windows, and a
+guest is never mistaken for a host. On this machine the two are `localhost` and
+`127.0.0.1`: open the dev server as `localhost`. Both domains must exist before
+either scenario is published; `deploy.mjs` checks that first.
 
 ### Pages read the relay address at runtime
 
@@ -171,12 +193,13 @@ never overwrites the old one, it accumulates beside it.
 
 | Command (`pnpm --filter @statewalker/httpeers-demos …`) | What it does |
 |---|---|
-| `build` | all four pages into `dist/<page>/` |
-| `build:hub`, `build:images`, `build:app`, `build:proxy` | one page |
-| `dev:hub`, `dev:images`, `dev:app`, `dev:proxy` | Vite dev server for one page |
+| `build` | every page into `dist/<page>/` |
+| `build:hub`, `build:images`, `build:app`, `build:proxy`, `build:photo`, `build:album` | one page |
+| `dev:hub`, `dev:images`, `dev:app`, `dev:proxy`, `dev:photo`, `dev:album` | Vite dev server for one page |
 | `test`, `typecheck`, `lint:check` | Vitest, `tsc --noEmit`, Biome |
 | `smoke` | one built page, headless |
-| `join-smoke` | all four built pages on four local ports, live relay |
+| `scenario-smoke` | both scenarios with separate browsers, live relay |
+| `join-smoke` | the four technical pages, built, on four local ports, live relay |
 | `live-smoke` | the same against the real domains |
 | `session-smoke` | hub + app on the real domains: a mesh app in two session origins, Chromium and Firefox |
 | `deploy` | `scripts/deploy.mjs` (pass `--root <bucket-dir>` and `--dry-run` when running it directly) |
