@@ -12,6 +12,7 @@ network behind Caddy; a STUN server publishes its own port. Caddy terminates TLS
 | `httpeers.com` | `sites` (the project website); `www.httpeers.com`, `httpeers.org` and `www.httpeers.org` redirect to it |
 | `vcs.statewalker.com` | `sites` (a project website); `vcs.statewalker.org` redirects to it |
 | `platform.statewalker.com` | `sites` (a project website) |
+| `fsm.statewalker.com`, `statewalker.com` | `sites` (project websites); `www`, `blog`, `dots` and `webrun.statewalker.com` redirect to `statewalker.com` |
 
 | Service | Image | What it is |
 |---|---|---|
@@ -110,6 +111,8 @@ deployed (they use HTTP-01, which cannot succeed until the name reaches this ser
 | `vcs.statewalker.org` | `statewalker.org`, Gandi LiveDNS (`vcs`) |
 | `vcs.statewalker.com` | `statewalker.com`, Cloudflare (`vcs`, **DNS only**: proxied, HTTP-01 would not reach Caddy) |
 | `platform.statewalker.com` | `statewalker.com`, Cloudflare (`platform`, **DNS only**, as `vcs`) |
+| `fsm.statewalker.com` | `statewalker.com`, Cloudflare (`fsm`, **DNS only**, as `vcs`) |
+| `statewalker.com`, and its `www`, `blog`, `dots`, `webrun` | `statewalker.com`, Cloudflare (`@`, `www`, `blog`, `dots`, `webrun`, all **DNS only**) |
 | `stats.statewalker.com` | `statewalker.com`, Cloudflare (`stats`, **DNS only**; the Umami stack, `umami/README.md`) |
 
 Gandi's default zone carries `www CNAME webredir.vip.gandi.net.` (Gandi's own forwarding): replace
