@@ -18,8 +18,10 @@ import type { JoinBlob } from "../src/join-blob.js";
 import {
   decodeJoinBlob,
   encodeJoinBlob,
+  invitationFromQrText,
   JOIN_BLOB_PARAM,
   joinUrl,
+  readJoinInputFromPage,
   readJoinInputFromSearch,
   readJoinInputFromText,
 } from "../src/join-blob.js";
@@ -84,6 +86,39 @@ describe("joinUrl", () => {
     const input = readJoinInputFromSearch(url.search);
 
     expect(input).toEqual({ kind: "blob", blob: BLOB });
+  });
+});
+
+describe("a link that carries the invitation in its fragment", () => {
+  const link = joinUrl("https://app.example/page?theme=dark", BLOB, { in: "fragment" });
+
+  it("keeps the invitation out of what the page's server receives", () => {
+    const url = new URL(link);
+    expect(url.search).toBe("?theme=dark");
+    expect(url.hash).toContain(`${JOIN_BLOB_PARAM}=`);
+  });
+
+  it("is read by the page, by the paste field and by a scanner", () => {
+    const url = new URL(link);
+    expect(readJoinInputFromPage(url)).toEqual({ kind: "blob", blob: BLOB });
+    expect(readJoinInputFromText(link)).toEqual({ kind: "blob", blob: BLOB });
+    expect(decodeJoinBlob(invitationFromQrText(link) ?? "")).toEqual(BLOB);
+  });
+
+  it("leaves query links working, and takes the fragment when both are there", () => {
+    const old = new URL(joinUrl("https://app.example/", BLOB));
+    expect(readJoinInputFromPage(old)).toEqual({ kind: "blob", blob: BLOB });
+    old.hash = "invite=from-fragment";
+    expect(readJoinInputFromPage(old)).toEqual({
+      kind: "invitation-id",
+      invitationId: "from-fragment",
+    });
+  });
+
+  it("ignores a fragment that is an ordinary anchor or a route", () => {
+    for (const hash of ["", "#", "#section-2", "#/files/join", "#join", "#invite"]) {
+      expect(readJoinInputFromPage({ search: "", hash })).toBeNull();
+    }
   });
 });
 

@@ -51,7 +51,7 @@ export {
 // two versions of a type that look identical and are not.
 
 /** The page's own globals, declared locally — see `./page-wake.ts` for why not `lib: dom`. */
-declare const location: { search: string; reload(): void };
+declare const location: { search: string; hash: string; reload(): void };
 
 export { idbBackend, idbBytesBackend } from "./idb-backends.js";
 
@@ -64,13 +64,18 @@ export { idbBackend, idbBytesBackend } from "./idb-backends.js";
  * arguments, and a page that passes its own `platform` has no use for them.
  */
 export interface CreateSessionInit
-  extends Omit<PeerSessionInit, "platform" | "identity" | "meshMemory" | "reload" | "search"> {
+  extends Omit<
+    PeerSessionInit,
+    "platform" | "identity" | "meshMemory" | "reload" | "search" | "hash"
+  > {
   platform?: PeerSessionInit["platform"];
   identity?: PeerSessionInit["identity"];
   meshMemory?: PeerSessionInit["meshMemory"];
   reload?: () => void;
   /** Defaults to `location.search`, read once at `start()`. */
   search?: string;
+  /** Defaults to `location.hash`, read once at `start()`. */
+  hash?: string;
   /** Where the ServiceWorker script lives — see `mountEdge`. */
   serviceWorkerUrl?: string;
   /** Relax libp2p's dial gater for loopback and private addresses. Off in production. */
@@ -87,6 +92,7 @@ export function createSession(init: CreateSessionInit): PeerSession {
   return createPeerSession({
     ...init,
     search: init.search ?? location.search,
+    hash: init.hash ?? location.hash,
     platform:
       init.platform ??
       browserPlatform({

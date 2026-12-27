@@ -53,6 +53,9 @@ export const JOIN_WIDGET_CSS = `
 }
 .hp-join-message { background: var(--hp-join-note-bg); }
 .hp-join-message[role="alert"], .hp-join-error { background: var(--hp-join-alert-bg); }
+.hp-join-detail { font-size: .85em; }
+.hp-join-detail summary { cursor: pointer; }
+.hp-join-detail-text { display: block; margin-top: .3rem; overflow-wrap: anywhere; white-space: pre-wrap; }
 .hp-join-form { display: flex; flex-direction: column; gap: .4rem; margin: 0; }
 .hp-join-label { font-weight: 500; }
 .hp-join-input {

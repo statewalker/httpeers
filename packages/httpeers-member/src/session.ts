@@ -53,7 +53,8 @@ import type { IdentityStoreInit } from "./identity.js";
 import { clearIdentity, loadOrCreateIdentity, peerIdOf, readIdentity } from "./identity.js";
 import type { AdvertisementInput, PresenceRefusal } from "./join.js";
 import type { JoinInput } from "./join-blob.js";
-import { readJoinInputFromSearch, readJoinInputFromText } from "./join-blob.js";
+import { readJoinInputFromPage, readJoinInputFromText } from "./join-blob.js";
+import { explainDamagedLink, explainJoinFailure, isHubUnreachable } from "./join-failure.js";
 import { parseMeshConfig } from "./mesh-config.js";
 import type { MeshMemory } from "./mesh-memory.js";
 import type {
@@ -107,10 +108,16 @@ export type SessionPhase =
   | { kind: "checking" }
   | { kind: "starting"; peerState: SessionStartState }
   | { kind: "live"; joinedBy: JoinMethod; note: string | null }
-  | { kind: "needs-invitation"; reason: NeedsInvitationReason; message: string }
+  | {
+      kind: "needs-invitation";
+      reason: NeedsInvitationReason;
+      message: string;
+      /** The original error behind a refused invitation, for a "technical details" line. */
+      detail?: string;
+    }
   | { kind: "disconnected"; message: string }
   | { kind: "blocked"; message: string }
-  | { kind: "failed"; message: string };
+  | { kind: "failed"; message: string; detail?: string };
 
 /** Which controls make sense in the current phase. Derived here, once, rather than by each page re-deriving it from `phase.kind`. */
 export interface SessionControls {
@@ -164,6 +171,8 @@ export interface PeerSessionInit {
   platform: MemberPlatform;
   /** This page's `location.search`, read once at `start()`. */
   search: string;
+  /** This page's `location.hash`, read once at `start()`, before `search`. */
+  hash?: string;
   /** Fired on every state change, including the first. */
   onChange: (state: SessionState) => void;
   /** Where this origin's key lives. Required for the same reason `./mesh-memory.ts`'s backend is. */
@@ -199,7 +208,10 @@ export interface PeerSession {
   join(text: string): Promise<void>;
   /** Stop this peer: drop presence, KEEP membership -- see `MemberHandle.stop`. */
   disconnect(): Promise<void>;
-  /** Come back after a `disconnect`, by resuming. No invitation involved. */
+  /**
+   * Come back after a `disconnect`, by resuming. After a failed attempt, try it
+   * again, with the invitation it was given if there was one.
+   */
   reconnect(): Promise<void>;
   /** Forget this origin's key, so the next run is a different peer. Destructive -- see below. */
   resetIdentity(): Promise<void>;
@@ -217,6 +229,8 @@ function controlsFor(phase: SessionPhase): SessionControls {
     // an invitation, but an operator who has just been handed a link to a
     // DIFFERENT mesh has every reason to try it, and a form that vanished on
     // the wrong kind of failure would be the page deciding that for them.
+    case "failed":
+      return { join: true, disconnect: false, reconnect: true, reset: true };
     case "blocked":
       return { join: false, disconnect: false, reconnect: false, reset: true };
     case "checking":
@@ -294,6 +308,8 @@ export function createPeerSession(init: PeerSessionInit): PeerSession {
   let handle: MemberHandle | null = null;
   /** One attempt at a time. Two concurrent `startBrowserPeer` calls would build two libp2p nodes on ONE identity -- the very duplicate this session refuses when someone else does it. */
   let busy = false;
+  /** What the last attempt was given, kept only while that attempt can be tried again. */
+  let retryInput: JoinInput | null = null;
 
   const state = (): SessionState => ({
     phase,
@@ -316,6 +332,7 @@ export function createPeerSession(init: PeerSessionInit): PeerSession {
   const attempt = async (input: JoinInput | null): Promise<void> => {
     if (busy) return;
     busy = true;
+    retryInput = input;
     /** The mesh this attempt actually tried, for the drift diagnostic below. */
     let tried: HttpeersConfig | null = null;
     try {
@@ -369,6 +386,7 @@ export function createPeerSession(init: PeerSessionInit): PeerSession {
         },
       });
 
+      retryInput = null; // spent, or not needed: the next start is a resume.
       handle = joined;
       identity = joined.peerId;
       // Remembered only now, and only from the handle -- see
@@ -412,8 +430,12 @@ export function createPeerSession(init: PeerSessionInit): PeerSession {
         set({ kind: "blocked", message: err.message });
         return;
       }
-      if (err.reason === "invitation-refused") {
-        set({ kind: "needs-invitation", reason: "invitation-refused", message: err.message });
+      if (err.reason === "invitation-refused" && !isHubUnreachable(err)) {
+        set({
+          kind: "needs-invitation",
+          reason: "invitation-refused",
+          ...explainJoinFailure(err),
+        });
         return;
       }
       if (err.reason === "not-a-member") {
@@ -433,7 +455,7 @@ export function createPeerSession(init: PeerSessionInit): PeerSession {
         return;
       }
     }
-    set({ kind: "failed", message: String(err) });
+    set({ kind: "failed", ...explainJoinFailure(err) });
     console.error("session: could not join the mesh:", err);
   };
 
@@ -477,7 +499,7 @@ export function createPeerSession(init: PeerSessionInit): PeerSession {
     async start() {
       let input: JoinInput | null;
       try {
-        input = readJoinInputFromSearch(init.search);
+        input = readJoinInputFromPage({ search: init.search, hash: init.hash ?? "" });
       } catch (err) {
         // A half-pasted link is a legible complaint, not a blank page -- and
         // the form stays open so the operator can paste the whole one.
@@ -485,7 +507,7 @@ export function createPeerSession(init: PeerSessionInit): PeerSession {
           .read()
           .then((k) => (k == null ? null : peerIdOf(k)))
           .catch(() => null);
-        set({ kind: "needs-invitation", reason: "no-mesh", message: String(err) });
+        set({ kind: "needs-invitation", reason: "no-mesh", ...explainDamagedLink(err) });
         return;
       }
 
@@ -523,7 +545,7 @@ export function createPeerSession(init: PeerSessionInit): PeerSession {
       try {
         input = readJoinInputFromText(text);
       } catch (err) {
-        set({ kind: "needs-invitation", reason: "invitation-refused", message: String(err) });
+        set({ kind: "needs-invitation", reason: "invitation-refused", ...explainDamagedLink(err) });
         return;
       }
       if (input == null) return; // an empty field is not an error, it is nothing happening.
@@ -546,7 +568,7 @@ export function createPeerSession(init: PeerSessionInit): PeerSession {
     },
 
     async reconnect() {
-      await attempt(null);
+      await attempt(phase.kind === "failed" ? retryInput : null);
     },
 
     /**

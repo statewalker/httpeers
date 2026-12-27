@@ -12,7 +12,7 @@ never to npm.
 
 | Page | Domain | What it is |
 |---|---|---|
-| `hub` | hub.httpeers.net | creates the mesh in a browser tab and mints invitations (shown as QR codes); serves search and a small app at `/spa` |
+| `hub` | hub.httpeers.net | creates the mesh in a browser tab and makes invitations: a link, and a QR code of it, to the page the guest needs; serves search and a small app at `/spa` |
 | `images` | images.httpeers.net | a provider: serves a gallery to the mesh — stock photographs, plus any picture you choose or take |
 | `app` | app.httpeers.net | a consumer: finds providers and calls them with a bare `fetch()`; opens a peer's app in a session origin of its own |
 | `proxy` | proxy.httpeers.net | exposes an outside origin to the mesh |
@@ -38,7 +38,8 @@ never to npm.
 3. `pnpm --filter @statewalker/httpeers-demos join-smoke` — the check that
    matters: it serves the **built** pages from four local ports (four origins)
    and drives a real join over a real WebRTC circuit through
-   `relay.httpeers.net`, which must be up.
+   `relay.httpeers.net`, which must be up. With `JOIN_SMOKE_RELAY_DOC=<file>` it
+   uses a relay on this machine: the file is that relay's `RELAY_BOOTSTRAP_PATH`.
 
 To publish, from `apps/demos`:
 
@@ -65,6 +66,18 @@ There is no per-site configuration. Pages read the relay's address from
 `https://relay.httpeers.net/.well-known/httpeers-relay.json`, which the relay
 writes and Caddy serves with `Access-Control-Allow-Origin: *`. The hub page is a
 hub in a browser tab, so there is no `httpeers.json` either.
+
+### An invitation is a link to the guest's page
+
+The hub asks what the guest will do and links to `app`, `images` or `proxy`
+(`src/shared/invitation-link.ts`). The QR code holds that link, so a phone's own
+camera app opens the page, which joins at once. The invitation is in the
+fragment (`#join=`), which the browser does not send to the site's host, and the
+page drops it from its address once it has joined.
+
+A hub on `localhost` does not know the other pages' ports. Give them in its
+address, `?app=http://localhost:5174/&images=…&proxy=…`; without them it shows
+the bare invitation to paste or scan. A deployed hub ignores these parameters.
 
 ### Every joining page shares one widget
 

@@ -21,7 +21,7 @@
  * per blob for that reason; this module only carries what it is given.
  *
  * THE ENCODING IS BASE64URL OF JSON, and it is a URL query parameter
- * (`?join=`). Two properties matter and nothing else does: it survives a
+ * (`?join=`) or a fragment (`#join=`, see `JoinUrlOptions`). Two properties matter and nothing else does: it survives a
  * copy-paste through a terminal, a chat window and a browser address bar
  * without needing quoting (base64url's alphabet is `A-Za-z0-9-_`, all
  * URL-safe and none of it shell-special), and it is one token, so an
@@ -84,7 +84,7 @@ export function decodeJoinBlob(text: string): JoinBlob {
   } catch (err) {
     throw new Error(
       "join blob: this is not a join link from a hub page -- it did not decode. Copy the whole " +
-        `link, including the "?${JOIN_BLOB_PARAM}=" part. Cause: ${String(err)}`,
+        `link, including the "${JOIN_BLOB_PARAM}=" part. Cause: ${String(err)}`,
       { cause: err },
     );
   }
@@ -103,10 +103,27 @@ export function decodeJoinBlob(text: string): JoinBlob {
   return { relayAddrs, hubPeerId: blob.hubPeerId, invitationId: blob.invitationId };
 }
 
-/** The join URL an operator copies: `pageOrigin` with this blob attached. `pageUrl` is a full URL (e.g. `http://127.0.0.1:5175/`). */
-export function joinUrl(pageUrl: string, blob: JoinBlob): string {
+export interface JoinUrlOptions {
+  /**
+   * Which part of the link carries the blob.
+   *
+   * `"fragment"` (`#join=`) never leaves the browser, so the page's server and
+   * its logs do not see an invitation, which admits whoever holds it. Use it
+   * whenever the page it opens reads fragments, as every session of this
+   * version does.
+   *
+   * `"query"` (`?join=`) is the default because pages built with an older
+   * version read nothing else, and a hub can be updated before they are.
+   */
+  in?: "query" | "fragment";
+}
+
+/** The join URL an operator copies: `pageUrl` with this blob attached. `pageUrl` is a full URL (e.g. `http://127.0.0.1:5175/`). */
+export function joinUrl(pageUrl: string, blob: JoinBlob, options: JoinUrlOptions = {}): string {
   const url = new URL(pageUrl);
-  url.searchParams.set(JOIN_BLOB_PARAM, encodeJoinBlob(blob));
+  const encoded = encodeJoinBlob(blob);
+  if (options.in === "fragment") url.hash = `${JOIN_BLOB_PARAM}=${encoded}`;
+  else url.searchParams.set(JOIN_BLOB_PARAM, encoded);
   return url.toString();
 }
 
@@ -144,6 +161,16 @@ export function readJoinInputFromSearch(search: string): JoinInput | null {
 }
 
 /**
+ * Read a join input out of a page's own address: the fragment first
+ * (`#join=`), then the query (`?join=`). `location` and a `URL` both fit.
+ */
+export function readJoinInputFromPage(page: { search: string; hash: string }): JoinInput | null {
+  return (
+    readJoinInputFromSearch(page.hash.replace(/^#/, "")) ?? readJoinInputFromSearch(page.search)
+  );
+}
+
+/**
  * Read a join input out of text a person pasted into a page's join form --
  * a whole join URL, a bare blob, or a bare invitation id.
  *
@@ -162,7 +189,7 @@ export function readJoinInputFromText(text: string): JoinInput | null {
     // needs a base for the second case; the base is never used for anything
     // but parsing, and the blob inside carries the real addresses.
     const url = new URL(trimmed, "http://join.invalid/");
-    const found = readJoinInputFromSearch(url.search);
+    const found = readJoinInputFromPage(url);
     if (found != null) return found;
     throw new Error(
       `join: that link carries no "${JOIN_BLOB_PARAM}" or "invite" parameter -- is it the whole link?`,
@@ -192,8 +219,8 @@ export function readJoinInputFromText(text: string): JoinInput | null {
  * JSON object, so `eyJ` and nothing outside the base64url alphabet); a bare
  * invitation id does NOT count, because from a QR there is nothing to tell one
  * from any other short string. In a LINK the parameter names itself, so both
- * `?join=` and `?invite=` count — which is how a Node-hub deployment's
- * invitation stays scannable.
+ * `join=` and `invite=` count, in the fragment or the query — which is how a
+ * Node-hub deployment's invitation stays scannable.
  *
  * This is a shape check, not validation. The hub decides whether a code is
  * real, current and unspent; all this does is tell "you scanned the wrong QR"
@@ -210,11 +237,12 @@ export function invitationFromQrText(text: string): string | null {
 
   if (trimmed.includes("://") || trimmed.includes("?")) {
     try {
-      const params = new URL(trimmed, "http://scan.invalid/").searchParams;
-      const blob = params.get(JOIN_BLOB_PARAM)?.trim();
-      if (blob != null && blob !== "") return blob;
-      const invite = params.get("invite")?.trim();
-      return invite != null && invite !== "" ? invite : null;
+      const url = new URL(trimmed, "http://scan.invalid/");
+      for (const params of [new URLSearchParams(url.hash.slice(1)), url.searchParams]) {
+        const found = params.get(JOIN_BLOB_PARAM)?.trim() || params.get("invite")?.trim();
+        if (found) return found;
+      }
+      return null;
     } catch {
       return null;
     }

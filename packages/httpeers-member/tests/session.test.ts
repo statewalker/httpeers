@@ -17,9 +17,10 @@ import { generateKeyPair } from "@libp2p/crypto/keys";
 import type { Ed25519PrivateKey, Libp2p } from "@libp2p/interface";
 import { type RuleSet, ruleSet } from "@statewalker/httpeers-access";
 import type { MeshConfig, Mounts } from "@statewalker/httpeers-core";
-import { createMounts } from "@statewalker/httpeers-core";
+import { createMounts, PeerStreamResetError } from "@statewalker/httpeers-core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { peerIdOf } from "../src/identity.js";
+import { InvitationRefusedError } from "../src/join.js";
 import { encodeJoinBlob } from "../src/join-blob.js";
 import type { MeshMemory } from "../src/mesh-memory.js";
 import {
@@ -29,7 +30,12 @@ import {
   type SessionState,
   type StartPeer,
 } from "../src/session.js";
-import { type MemberHandle, MemberJoinError, type MemberPlatform } from "../src/start-member.js";
+import {
+  HubUnreachableError,
+  type MemberHandle,
+  MemberJoinError,
+  type MemberPlatform,
+} from "../src/start-member.js";
 
 const DEPLOYMENT: MeshConfig = {
   relayAddrs: ["/ip4/127.0.0.1/tcp/9090/ws/p2p/12D3KooWDeployRelay"],
@@ -125,6 +131,7 @@ interface HarnessInit {
   remembered?: MeshConfig | null;
   deployment?: MeshConfig | null;
   search?: string;
+  hash?: string;
   /** What the injected `startPeer` does. Default: resume into whatever mesh it was given. */
   startPeer?: StartPeer;
   mounts?: Mounts;
@@ -151,6 +158,7 @@ function harness(init: HarnessInit = {}): Harness {
       init.rules ?? ruleSet({ version: 1, rules: [], policies: ['allow if resource("/hello");'] }),
     platform: { createNode: async () => FAKE_NODE } satisfies MemberPlatform,
     search: init.search ?? "",
+    ...(init.hash == null ? {} : { hash: init.hash }),
     onChange: (state) => states.push(state),
     identity,
     meshMemory,
@@ -185,6 +193,97 @@ describe("createPeerSession -- the first run", () => {
     expect(state.identity).toBeNull();
     expect(h.calls).toHaveLength(0);
     expect(state.controls.join).toBe(true);
+  });
+});
+
+describe("createPeerSession -- a join that fails", () => {
+  const JOIN = `#join=${encodeJoinBlob({ ...BLOB_MESH, invitationId: "inv-1" })}`;
+  const failing = (err: unknown): StartPeer => {
+    return async () => {
+      throw err;
+    };
+  };
+  const reset = new PeerStreamResetError(BLOB_MESH.hubPeerId, new Error("reset"));
+
+  it("joins from the page's fragment", async () => {
+    const h = harness({ hash: JOIN });
+    await h.session.start();
+    expect(h.calls[0]?.config).toEqual(BLOB_MESH);
+    expect(h.calls[0]?.invitationId).toBe("inv-1");
+  });
+
+  it.each([
+    ["a reset stream", reset],
+    ["no route to the hub", new HubUnreachableError("startMember: no route", { cause: reset })],
+    [
+      "a link lost while redeeming",
+      new MemberJoinError("invitation-refused", "the hub would not accept", { cause: reset }),
+    ],
+  ])("says the inviter's page could not be reached, for %s", async (_name, err) => {
+    const h = harness({ hash: JOIN, startPeer: failing(err) });
+    await h.session.start();
+
+    const phase = h.session.state().phase;
+    if (phase.kind !== "failed") throw new Error(`expected failed, got ${phase.kind}`);
+    expect(phase.message).toMatch(/could not reach the page that invited you/i);
+    expect(phase.message).not.toContain(BLOB_MESH.hubPeerId);
+    expect(phase.detail).toContain(err.message);
+    expect(h.session.state().controls.reconnect).toBe(true);
+  });
+
+  it("a retry uses the same invitation again", async () => {
+    let attempts = 0;
+    const h = harness({
+      hash: JOIN,
+      startPeer: async (init) => {
+        attempts += 1;
+        if (attempts === 1) throw reset;
+        return fakeHandle(init.config, "redeemed");
+      },
+    });
+    await h.session.start();
+    await h.session.reconnect();
+
+    expect(h.calls.map((c) => c.invitationId)).toEqual(["inv-1", "inv-1"]);
+    expect(h.session.state().phase.kind).toBe("live");
+
+    // Spent now: coming back after a disconnect is a plain resume.
+    await h.session.disconnect();
+    await h.session.reconnect();
+    expect(h.calls[2]?.invitationId).toBeUndefined();
+  });
+
+  it.each([
+    ["already-redeemed", /already been used/i],
+    ["expired", /expired/i],
+    ["not-found", /not recognised/i],
+  ])("says what is wrong with a refused invitation: %s", async (reason, text) => {
+    const cause = new InvitationRefusedError(403, `{"error":"invitation ${reason}"}`);
+    const h = harness({
+      hash: JOIN,
+      startPeer: failing(new MemberJoinError("invitation-refused", "refused", { cause })),
+    });
+    await h.session.start();
+
+    const phase = h.session.state().phase;
+    if (phase.kind !== "needs-invitation") throw new Error(`got ${phase.kind}`);
+    expect(phase.reason).toBe("invitation-refused");
+    expect(phase.message).toMatch(text);
+    expect(phase.message).toMatch(/ask for a new one/i);
+    expect(phase.detail).toBe("refused");
+  });
+});
+
+describe("createPeerSession -- a damaged invitation", () => {
+  it.each(["start", "join"] as const)("is said plainly, by %s()", async (how) => {
+    const h = harness({ hash: how === "start" ? "#join=eyJbroken" : "" });
+    await (how === "start" ? h.session.start() : h.session.join("eyJbroken"));
+
+    const phase = h.session.state().phase;
+    if (phase.kind !== "needs-invitation") throw new Error(`got ${phase.kind}`);
+    expect(phase.message).toMatch(/damaged or incomplete/);
+    expect(phase.detail).toContain("did not decode");
+    expect(h.calls).toHaveLength(0);
   });
 });
 
