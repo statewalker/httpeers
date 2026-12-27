@@ -184,6 +184,12 @@ export interface HubEndpoints {
    * and a removed member is gone from it, which is what a polling UI wants.
    */
   meshView: () => MeshView;
+  /**
+   * The member list, for whoever changes it in-process. A change made through
+   * this one reaches every peer: it moves the mesh version, which is what makes
+   * a member read the mesh again. The store passed in would change in silence.
+   */
+  members: MemberStore;
 }
 
 interface PresenceBody {
@@ -239,6 +245,7 @@ export function createHubEndpoints(init: HubEndpointsInit): HubEndpoints {
 
   // The one counter this whole module exists to bump correctly: it moves
   // only when the OBSERVABLE mesh view could have changed (a member added,
+  // removed or given other roles,
   // a peer's online/addrs state changed, an advertisement changed, or the
   // sweep removed someone) — never on a heartbeat that repeats what the hub
   // already knew, which is what keeps `/.well-known/mesh`'s ETag stable
@@ -261,6 +268,28 @@ export function createHubEndpoints(init: HubEndpointsInit): HubEndpoints {
     for (const ad of advertisementStore.list(peerId)) advertisementStore.withdraw(peerId, ad.key);
   };
 
+  // Without this a removed member stayed in every other member's view for good:
+  // nothing told them to look again.
+  const members: MemberStore = {
+    add(peerId, roles) {
+      const record = init.memberStore.add(peerId, roles);
+      bumpMesh();
+      return record;
+    },
+    setRoles(peerId, roles) {
+      const record = init.memberStore.setRoles(peerId, roles);
+      bumpMesh();
+      return record;
+    },
+    remove(peerId) {
+      init.memberStore.remove(peerId);
+      withdrawAllFor(peerId);
+      bumpMesh();
+    },
+    get: (peerId) => init.memberStore.get(peerId),
+    list: () => init.memberStore.list(),
+  };
+
   const app = new Hono();
 
   // --- BOOTSTRAP: no token exists yet ---------------------------------------
@@ -274,8 +303,7 @@ export function createHubEndpoints(init: HubEndpointsInit): HubEndpoints {
       return json({ error: `invitation ${redemption.reason}` }, 403);
     }
 
-    init.memberStore.add(peerId, redemption.roles);
-    bumpMesh();
+    members.add(peerId, redemption.roles);
 
     return json({
       token: await init.mintToken(peerId, redemption.roles),
@@ -438,7 +466,7 @@ export function createHubEndpoints(init: HubEndpointsInit): HubEndpoints {
   // admin.ts's handler while GET /admin/invitations keeps hitting `app`.
   mounts.provide(
     "/admin/members",
-    createAdminEndpoints({ memberStore: init.memberStore, revocations: init.revocations }),
+    createAdminEndpoints({ memberStore: members, revocations: init.revocations }),
   );
   // Revocation for `/search` (and every other route on this hub) is NOT
   // handled here. Policy (`policy.ts`) only ever checks the CAPABILITY a
@@ -460,6 +488,7 @@ export function createHubEndpoints(init: HubEndpointsInit): HubEndpoints {
 
   return {
     mounts,
+    members,
     // Every capability the rules can derive, so the hub's own view is
     // unfiltered -- see this field's doc comment on `HubEndpoints`.
     meshView: () => viewFor(init.selfPeerId, new Set(capabilityNames(init.rules))),
