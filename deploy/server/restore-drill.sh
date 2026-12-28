@@ -193,5 +193,8 @@ until [ -n "$(peer_id)" ]; do i=$((i + 1)); [ "$i" -lt 30 ] || fail "no relay"; 
 restore --force >"$T/out" 2>&1 || { cat "$T/out"; fail "restore --force"; }
 [ "$(peer_id)" = "$identity" ] || fail "--force did not bring the identity back"
 page one.mesh.moved.test | grep -q "200 .*first site" || fail "the site is gone after --force"
+echo S3_ENDPOINT=http://rustfs:9000 >>"$T/new/.env"
+restore --force >"$T/out" 2>&1 || { cat "$T/out"; fail "restore --force, the sites in another service"; }
+grep -q "were left as they are" "$T/out" || fail "--force replaced the sites in another S3 service"
 ok "the deploy user still deploys; a wrong password changes nothing; --force replaces a wrong identity"
 echo "DRILL OK"

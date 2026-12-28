@@ -130,9 +130,14 @@ STOPPED=""
 deploy "$EDGE" deploy umami "$SHA"
 [ -z "$LLM_SHA" ] || deploy "$LLM" deploy "$LLM_SHA"
 
-say "the sites"
-# shellcheck disable=SC2086
-restore sites $RENAMES $FORCE
+if grep -Eq '^S3_ENDPOINT=.' "$EDGE/.env" || grep -Eq '^BACKUP_SITES_ENDPOINT=.' "$FROM"; then
+  # It outlived the server, and may hold sites newer than the backup, which --force would replace.
+  say "the sites are in another S3 service and were left as they are. If they are gone from it too: \`restore sites\` (deploy/backup/README.md)"
+else
+  say "the sites"
+  # shellcheck disable=SC2086
+  restore sites $RENAMES $FORCE
+fi
 
 say "the statistics"
 (cd "$EDGE/umami" && docker compose stop umami >/dev/null 2>&1)

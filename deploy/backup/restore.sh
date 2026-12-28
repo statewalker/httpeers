@@ -142,8 +142,9 @@ copy-sites)
     exit 2
   fi
   # An empty source would empty the target.
-  first=$(rclone lsf "live:$SITES_BUCKET" --max-depth 1 | head -n 1)
-  need "a site in the bucket $SITES_BUCKET" "$first"
+  # Not into `head`: it would end rclone early, and pipefail the restore, when there are many sites.
+  held=$(rclone lsf "live:$SITES_BUCKET" --max-depth 1)
+  need "a site in the bucket $SITES_BUCKET" "$held"
   if [ -z "$FORCE" ] && [ -n "$(rclone lsf "copy:$to" --max-depth 1 2>/dev/null | head -n 1)" ]; then
     refuse "the bucket $to already holds sites"
   fi
