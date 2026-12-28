@@ -123,6 +123,13 @@ docker compose run --rm restore <part> --snapshot <id>
 **A whole server** comes back with one command, `deploy/server/restore.sh`
 (`../server/README.md`, "Bring a deployment back").
 
+**Moving the live sites to another S3 service**, a newer RustFS included, needs no backup: put
+`BACKUP_COPY_ENDPOINT`, `BACKUP_COPY_ACCESS_KEY_ID` and `BACKUP_COPY_SECRET_ACCESS_KEY` in `.env`
+(also `BACKUP_COPY_BUCKET`, `BACKUP_COPY_REGION`, `BACKUP_COPY_PROVIDER` when they differ), then
+`docker compose run --rm restore copy-sites`. It reads every file back from both and fails when one
+differs. Run it again with `--force` just before the switch, to take what was published in between;
+`--force` also removes from the target what the source does not have.
+
 **Into another S3 service:** set `BACKUP_SITES_ENDPOINT`, `BACKUP_SITES_BUCKET`,
 `BACKUP_SITES_ACCESS_KEY_ID` and `BACKUP_SITES_SECRET_ACCESS_KEY` in `.env`, then `restore sites`.
 A site's folder in the bucket is its host name. **Under other domain names**, add

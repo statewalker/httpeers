@@ -95,6 +95,7 @@ on zone files.
 | `redirects` | names that lead elsewhere; `{uri}` keeps the path; `paths` are tried first, in order |
 | `zones` | the DNS zones the names are in: which service holds each (`gandi` or `cloudflare`) and the records' `ttl` in seconds (`1` is Cloudflare's "automatic") |
 | `repositories` | the git repositories the backup keeps a copy of |
+| `storage.endpoint`, `storage.region` | only when the sites are in another S3 service than our RustFS: its address, and its region if it needs one. `services.storage` is then left out |
 | `storage.bucket`, `paths`, `acmeEmail` | the bucket, the folders on the server, Let's Encrypt's contact |
 
 ## The Caddyfile

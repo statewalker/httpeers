@@ -5,6 +5,8 @@
 #   restore sites                    into the storage BACKUP_SITES_ENDPOINT names (any S3 service)
 #   restore site <host> <version> [<dir>]   one site as it was (`backup history <host>` lists its
 #                                    versions), into that storage or, with <dir>, into a folder
+#   restore copy-sites               the sites as they are now, no backup involved, from their storage
+#                                    into the one BACKUP_COPY_* name; every file is compared
 #   restore umami | llm-db           into that stack's running database, replacing what it holds
 #   restore relay | caddy | llm-hub  into that volume or folder, which must be empty
 #
@@ -122,6 +124,32 @@ sites)
   # hashes would pass over one that differs and has the same size.
   rclone sync "$TMP/bucket" "live:$SITES_BUCKET" --ignore-times --log-level NOTICE
   rclone check "$TMP/bucket" "live:$SITES_BUCKET" --download --log-level NOTICE
+  ;;
+copy-sites)
+  live_remote
+  need "BACKUP_COPY_ENDPOINT" "${BACKUP_COPY_ENDPOINT:-}"
+  need "BACKUP_COPY_ACCESS_KEY_ID" "${BACKUP_COPY_ACCESS_KEY_ID:-}"
+  need "BACKUP_COPY_SECRET_ACCESS_KEY" "${BACKUP_COPY_SECRET_ACCESS_KEY:-}"
+  export RCLONE_CONFIG_COPY_TYPE=s3 RCLONE_CONFIG_COPY_FORCE_PATH_STYLE=true
+  export RCLONE_CONFIG_COPY_PROVIDER="${BACKUP_COPY_PROVIDER:-Other}"
+  export RCLONE_CONFIG_COPY_ENDPOINT="$BACKUP_COPY_ENDPOINT"
+  export RCLONE_CONFIG_COPY_REGION="${BACKUP_COPY_REGION:-us-east-1}"
+  export RCLONE_CONFIG_COPY_ACCESS_KEY_ID="$BACKUP_COPY_ACCESS_KEY_ID"
+  export RCLONE_CONFIG_COPY_SECRET_ACCESS_KEY="$BACKUP_COPY_SECRET_ACCESS_KEY"
+  to=${BACKUP_COPY_BUCKET:-$SITES_BUCKET}
+  if [ "${BACKUP_COPY_ENDPOINT%/}/$to" = "${RCLONE_CONFIG_LIVE_ENDPOINT%/}/$SITES_BUCKET" ]; then
+    err "both are $BACKUP_COPY_ENDPOINT, bucket $to"
+    exit 2
+  fi
+  # An empty source would empty the target.
+  first=$(rclone lsf "live:$SITES_BUCKET" --max-depth 1 | head -n 1)
+  need "a site in the bucket $SITES_BUCKET" "$first"
+  if [ -z "$FORCE" ] && [ -n "$(rclone lsf "copy:$to" --max-depth 1 2>/dev/null | head -n 1)" ]; then
+    refuse "the bucket $to already holds sites"
+  fi
+  rclone mkdir "copy:$to"
+  rclone sync "live:$SITES_BUCKET" "copy:$to" --ignore-times --log-level NOTICE
+  rclone check "live:$SITES_BUCKET" "copy:$to" --download --log-level NOTICE
   ;;
 site)
   site=${2:-} version=${3:-} into=${4:-}

@@ -12,6 +12,8 @@ cd "$(dirname "$0")"
 P=backup-smoke
 T=$(mktemp -d)
 RUSTFS=rustfs/rustfs:v1.0.0-rc.5
+# Where the sites would move: the restore and the copy both write into this one.
+RUSTFS_STABLE=rustfs/rustfs:1.0.7
 PG=postgres:16.13-alpine
 IMAGE=${BACKUP_IMAGE:-httpeers-backup:smoke}
 KEY=smoke
@@ -62,9 +64,11 @@ for n in edge umami llm; do docker network create "$P-$n" >/dev/null; done
 docker volume create "$P-relay" >/dev/null
 docker volume create "$P-caddy" >/dev/null
 for n in live store new; do
+  image=$RUSTFS
+  if [ "$n" = new ]; then image=$RUSTFS_STABLE; fi
   docker run -d --name "$P-s3-$n" --network "$P-edge" --network-alias "s3-$n" \
     -e RUSTFS_ACCESS_KEY="$KEY" -e RUSTFS_SECRET_KEY="$SECRET" -e RUSTFS_VOLUMES=/data \
-    -e RUSTFS_ADDRESS=0.0.0.0:9000 -e RUSTFS_CONSOLE_ENABLE=false "$RUSTFS" >/dev/null
+    -e RUSTFS_ADDRESS=0.0.0.0:9000 -e RUSTFS_CONSOLE_ENABLE=false "$image" >/dev/null
 done
 docker run -d --name "$P-umami" --network "$P-umami" --network-alias umami-db \
   -e POSTGRES_USER=umami -e POSTGRES_DB=umami -e POSTGRES_PASSWORD=pw-umami "$PG" >/dev/null
@@ -72,7 +76,7 @@ docker run -d --name "$P-litellm" --network "$P-llm" --network-alias postgres \
   -e POSTGRES_USER=litellm -e POSTGRES_DB=litellm -e POSTGRES_PASSWORD=pw-llm "$PG" >/dev/null
 
 mkdir -p "$T/edge" "$T/umami" "$T/llm/data/hub" "$T/restored" "$T/s3/site.example" "$T/s3/other.example/a b"
-printf 'S3_ACCESS_KEY_ID=%s\nS3_SECRET_ACCESS_KEY="%s"\nS3_BUCKET=live-sites\n' "$KEY" "$SECRET" >"$T/edge/.env"
+printf 'S3_ACCESS_KEY_ID=%s\nS3_SECRET_ACCESS_KEY="%s"\nS3_BUCKET=live-sites\nS3_ENDPOINT=http://s3-live:9000\n' "$KEY" "$SECRET" >"$T/edge/.env"
 echo "example.test { respond ok }" >"$T/edge/Caddyfile"
 echo "not a setting" >"$T/edge/data.bin"
 echo "UMAMI_DB_PASSWORD=pw-umami" >"$T/umami/.env"
@@ -103,7 +107,10 @@ BACKUP_UMAMI_NETWORK=$P-umami
 BACKUP_LLM_NETWORK=$P-llm
 BACKUP_RELAY_VOLUME=$P-relay
 BACKUP_CADDY_VOLUME=$P-caddy
-BACKUP_SITES_ENDPOINT=http://s3-live:9000
+BACKUP_COPY_ENDPOINT=http://s3-new:9000
+BACKUP_COPY_BUCKET=moved
+BACKUP_COPY_ACCESS_KEY_ID=$KEY
+BACKUP_COPY_SECRET_ACCESS_KEY=$SECRET
 ENV
 
 i=0
@@ -288,6 +295,28 @@ if restore relay --force >"$T/out" 2>&1; then cat "$T/out"; fail "a damaged back
 [ "$(docker run --rm -v "$P-relay:/r" --entrypoint sh "$PG" -c 'wc -c </r/extra')" = 3000000 ] || fail "a failed restore replaced live data"
 s3 sync store:kept store:backups
 ok "a restore that fails says so and touches nothing"
+
+# ── 5b. The live sites move to another service, a stable RustFS, without a backup ──
+restore copy-sites >"$T/out" 2>&1 || { cat "$T/out"; fail "copy-sites"; }
+s3 check --download live:live-sites new:moved || fail "the copied sites differ"
+s3 deletefile live:live-sites/other.example/big.bin
+echo stale | s3 rcat new:moved/stale.example/index.html
+expect_failure "REFUSED" restore copy-sites
+[ "$(s3 cat new:moved/stale.example/index.html)" = stale ] || fail "a refused copy wrote something"
+restore copy-sites --force >/dev/null 2>&1 || fail "copy-sites again, before the switch"
+s3 check --download live:live-sites new:moved || fail "the second copy differs"
+cp "$T/backup.env" "$T/backup.env.kept"
+echo BACKUP_SITES_BUCKET=empty >>"$T/backup.env"
+s3 mkdir live:empty
+expect_failure "missing: a site in the bucket empty" restore copy-sites --force
+cat >>"$T/backup.env" <<ENV
+BACKUP_SITES_BUCKET=moved
+BACKUP_SITES_ENDPOINT=http://s3-new:9000
+ENV
+expect_failure "both are" restore copy-sites --force
+mv "$T/backup.env.kept" "$T/backup.env"
+[ -n "$(s3 lsf new:moved)" ] || fail "a refused copy emptied the target"
+ok "the live sites are copied to a stable RustFS and compared; an empty source or itself is refused"
 
 # ── 6. Everything is lost; everything comes back, the sites on ANOTHER S3 service ──
 sites_snapshot=$(backup list | awk '/ sites /{print $1; exit}')

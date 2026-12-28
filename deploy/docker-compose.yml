@@ -122,8 +122,10 @@ services:
       SITES_PORT: "3000"
       SITES_ADAPTER: s3
       # The docker network, not s3.httpeers.net: serving must not depend on
-      # the public endpoint, TLS, or Caddy being up.
-      S3_ENDPOINT: http://rustfs:9000
+      # the public endpoint, TLS, or Caddy being up. Another S3 service takes
+      # its place by settings alone (deploy/README.md); `rustfs` then runs unused.
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://rustfs:9000}
+      S3_REGION: ${S3_REGION:-us-east-1}
       S3_BUCKET: ${S3_BUCKET:-sites}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID in deploy/.env}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in deploy/.env}
