@@ -10,15 +10,21 @@ import { Button } from "./primitives/button.js";
 export function guestMessage({
   state,
   error,
+  alreadyOpen = false,
   who,
+  wayOut,
   onRetry,
 }: {
   state: SessionState | null;
   error: string | null;
+  alreadyOpen?: boolean;
   /** Whose invitation it was: "Anna", or "the computer". */
   who: string;
+  /** Something else to do here, for somebody this door is closed to. */
+  wayOut?: ReactNode;
   onRetry: () => void;
 }): ReactNode | null {
+  if (alreadyOpen) return <OpenElsewhere />;
   if (error != null) {
     return (
       <MessageCard
@@ -37,38 +43,47 @@ export function guestMessage({
         <MessageCard
           title={`Could not reach ${who}`}
           detail={phase.detail ?? phase.message}
-          actions={<Button onClick={onRetry}>Try again</Button>}
+          actions={
+            <>
+              <Button onClick={onRetry}>Try again</Button>
+              {wayOut}
+            </>
+          }
         >
           <p>{phase.message}</p>
         </MessageCard>
       );
     case "blocked":
-      return (
-        <MessageCard title="This page is open in another tab" detail={phase.message}>
-          <p>Use that tab, or close it and reload this one.</p>
-        </MessageCard>
-      );
+      return <OpenElsewhere detail={phase.message} />;
     case "needs-invitation":
       if (phase.reason === "invitation-refused" || phase.detail != null) {
         return (
-          <MessageCard title="This invitation doesn't work" detail={phase.detail}>
+          <MessageCard title="This invitation doesn't work" detail={phase.detail} actions={wayOut}>
             <p>{phase.message}</p>
           </MessageCard>
         );
       }
       if (phase.reason === "unknown-identity") {
         return (
-          <MessageCard title="You no longer have access" detail={phase.message}>
+          <MessageCard title="You no longer have access" detail={phase.message} actions={wayOut}>
             <p>Your access was removed, or the demo was started over. Ask for a new invitation.</p>
           </MessageCard>
         );
       }
       return (
-        <MessageCard title="You need an invitation">
+        <MessageCard title="You need an invitation" actions={wayOut}>
           <p>Open this page from the link or the QR code that the other person shows you.</p>
         </MessageCard>
       );
     default:
       return null;
   }
+}
+
+function OpenElsewhere({ detail }: { detail?: string }) {
+  return (
+    <MessageCard title="This page is open in another tab" detail={detail}>
+      <p>Use that tab, or close it and reload this one.</p>
+    </MessageCard>
+  );
 }

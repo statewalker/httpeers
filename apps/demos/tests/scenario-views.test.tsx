@@ -65,7 +65,14 @@ describe("photo, on the phone", () => {
 });
 
 describe("the album", () => {
-  const props = { album: "Lisbon", link: "connected" as const, onAdd: async () => [] };
+  const props = {
+    album: "Lisbon",
+    host: "Anna",
+    link: "connected" as const,
+    onAdd: async () => [],
+    onInvite: vi.fn(),
+    onRemove: vi.fn(),
+  };
   const people = [person("Anna", { self: true, host: true }), person("Ben", { online: false })];
 
   it("removes a person only after asking, and never the host", async () => {
@@ -78,16 +85,46 @@ describe("the album", () => {
     expect(onRemove).toHaveBeenCalledWith(people[1]);
   });
 
-  it("gives a guest no way to invite or remove", () => {
-    render(<AlbumView {...props} people={people} photoUrl={() => "blob:x"} />);
-    expect(screen.queryByRole("button", { name: /Invite|Remove/ })).toBeNull();
-    expect(screen.getByText(/is offline/)).toBeInTheDocument();
+  it("gives somebody who was invited the same buttons", () => {
+    const seenByBen = [
+      person("Ben", { self: true }),
+      person("Anna", { host: true }),
+      person("Carol"),
+    ];
+    render(<AlbumView {...props} people={seenByBen} photoUrl={() => "blob:x"} onLeave={vi.fn()} />);
+    for (const name of ["Add photos", "Invite someone", "Remove Carol", "Leave this album"])
+      expect(screen.getByRole("button", { name })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Remove Anna" })).toBeNull();
+  });
+
+  it("says whose page is needed when no invitation could be made", async () => {
+    const onAnother = vi.fn();
+    render(
+      <InviteDialog
+        open
+        used={false}
+        failed="Anna"
+        invitation={null}
+        onAnother={onAnother}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/through Anna's page/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onAnother).toHaveBeenCalled();
   });
 
   it("takes a used code off the screen", () => {
-    const invitation = { id: "1", url: URL_, expiresAt: 0 };
+    const invitation = { id: "1", url: URL_, otherWindowUrl: null };
     render(
-      <InviteDialog open used invitation={invitation} onAnother={vi.fn()} onClose={vi.fn()} />,
+      <InviteDialog
+        open
+        used
+        failed={null}
+        invitation={invitation}
+        onAnother={vi.fn()}
+        onClose={vi.fn()}
+      />,
     );
     expect(screen.queryByLabelText("Invitation link")).toBeNull();
     expect(screen.getByRole("button", { name: "New link" })).toBeInTheDocument();
@@ -96,10 +133,10 @@ describe("the album", () => {
   it("asks for a name before joining", async () => {
     const onJoin = vi.fn();
     render(<JoinAlbum from="Anna" album="Lisbon" name="" onJoin={onJoin} />);
-    await userEvent.click(screen.getByRole("button", { name: "Join Anna" }));
+    await userEvent.click(screen.getByRole("button", { name: "Join the album" }));
     expect(onJoin).not.toHaveBeenCalled();
     await userEvent.type(screen.getByLabelText("Your name"), " Ben ");
-    await userEvent.click(screen.getByRole("button", { name: "Join Anna" }));
+    await userEvent.click(screen.getByRole("button", { name: "Join the album" }));
     expect(onJoin).toHaveBeenCalledWith("Ben");
   });
 });

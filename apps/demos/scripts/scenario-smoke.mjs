@@ -171,7 +171,8 @@ async function photo() {
 async function album() {
   console.log("album");
   const anna = await person("Anna");
-  await anna.goto(await serve("album"));
+  const url = await serve("album");
+  await anna.goto(url);
   await look(anna, "album-1-start");
   await anna.getByLabel("Your name").fill("Anna");
   await anna.getByLabel("Album").fill("Lisbon 2026");
@@ -186,32 +187,60 @@ async function album() {
   await decoded(anna, "Your photos", 2);
   check("Anna sees her own photos", true);
 
-  const invite = async (name, options) => {
-    await anna.getByRole("button", { name: "Invite someone" }).click();
-    const link = await linkOn(anna);
-    if (name === "Ben") await look(anna, "album-2-invite");
-    const page = await person(name, options);
-    await page.goto(link);
-    await page.getByText("Anna invited you to “Lisbon 2026”").waitFor();
+  /** Anybody in the album makes a link; `shot` keeps a picture of it. */
+  const linkFrom = async (inviter, shot) => {
+    await inviter.getByRole("button", { name: "Invite someone" }).click();
+    const link = await inviter.getByLabel("Invitation link").inputValue();
+    if (shot != null) await look(inviter, shot);
+    return link;
+  };
+  const join = async (page, inviter, from, name) => {
+    await page.getByText(`${from} invited you to “Lisbon 2026”`).waitFor();
     if (name === "Ben") await look(page, "album-3-invited");
     await page.getByLabel("Your name").fill(name);
-    await page.getByRole("button", { name: "Join Anna" }).click();
-    await anna.getByText("This link has been used").waitFor();
-    await anna.getByRole("button", { name: "Done" }).click();
-    return page;
+    await page.getByRole("button", { name: "Join the album" }).click();
+    await inviter.getByText("This link has been used").waitFor();
+    await inviter.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: "Invite someone" }).waitFor();
   };
 
-  const ben = await invite("Ben", { viewport: PHONE });
+  const forBen = await linkFrom(anna, "album-2-invite");
+  check("the invitation opens the same address", new URL(forBen).origin === new URL(url).origin);
+  const ben = await person("Ben", { viewport: PHONE });
+  await ben.goto(forBen);
+  await join(ben, anna, "Anna", "Ben");
   await decoded(ben, "Anna's photos", 2);
   check("Ben sees Anna's photos", true);
   await ben.getByLabel("Photos to add").setInputFiles(picture("cat.png", [120, 70, 150]));
   await decoded(anna, "Ben's photos", 1);
   check("Anna sees Ben's", true);
 
-  const carol = await invite("Carol", { colorScheme: "dark" });
+  // Carol has an album of her own at this address already.
+  const carol = await person("Carol", { colorScheme: "dark" });
+  await carol.goto(url);
+  await carol.getByLabel("Your name").fill("Carol");
+  await carol.getByLabel("Album").fill("Garden");
+  await carol.getByRole("button", { name: "Open the album" }).click();
+  await carol
+    .getByLabel("Photos to add")
+    .and(carol.locator(":enabled"))
+    .waitFor({ state: "attached" });
+  await carol.getByLabel("Photos to add").setInputFiles(picture("private.png", [200, 40, 40]));
+  await decoded(carol, "Your photos", 1);
+  await carol.reload();
+  await decoded(carol, "Your photos", 1);
+  check("a reload opens the same album again", true);
+
+  await carol.goto(await linkFrom(ben, "album-4-ben-invites"));
+  await join(carol, ben, "Ben", "Carol");
   await decoded(carol, "Ben's photos", 1);
-  check("Carol sees Ben's, straight from Ben", true);
-  await look(ben, "album-4-ben");
+  await decoded(carol, "Anna's photos", 2);
+  check("Ben invites Carol: she sees everybody's photos", true);
+  await anna.getByLabel("Carol's photos").waitFor();
+  check(
+    "a photo from Carol's own album is not shown in this one",
+    (await anna.getByLabel("Carol's photos").locator("img").count()) === 0,
+  );
   await look(carol, "album-5-carol-dark");
 
   const benAt = ben.url();
@@ -225,14 +254,49 @@ async function album() {
   await decoded(ben, "Your photos", 1);
   check("Ben comes back without a link, with his photo", true);
 
-  await anna.getByRole("button", { name: "Remove Ben" }).click();
-  await anna.getByRole("alertdialog").getByRole("button", { name: "Remove Ben" }).click();
-  await anna.getByLabel("Ben's photos").waitFor({ state: "detached" });
+  check(
+    "nobody can remove whoever started it",
+    (await carol.getByRole("button", { name: "Remove Anna" }).count()) === 0,
+  );
+  await carol.getByRole("button", { name: "Remove Ben" }).click();
+  await carol.getByRole("alertdialog").getByRole("button", { name: "Remove Ben" }).click();
   await carol.getByLabel("Ben's photos").waitFor({ state: "detached", timeout: 120_000 });
-  check("Anna removes Ben: he leaves both albums", true);
+  await anna.getByLabel("Ben's photos").waitFor({ state: "detached", timeout: 120_000 });
+  check("Carol removes Ben: he leaves everybody's album", true);
   await ben.getByText("You no longer have access").waitFor({ timeout: 120_000 });
   check("and his page says so", true);
   await look(ben, "album-7-ben-removed");
+
+  await ben.goto(await linkFrom(anna));
+  await join(ben, anna, "Anna", "Ben");
+  await decoded(ben, "Anna's photos", 2);
+  check("a new invitation lets him back in", true);
+
+  await carol.getByRole("button", { name: "Leave this album" }).click();
+  await carol.getByRole("alertdialog").getByRole("button", { name: "Leave" }).click();
+  await carol.getByRole("heading", { name: "Garden" }).waitFor();
+  await decoded(carol, "Your photos", 1);
+  await anna.getByLabel("Carol's photos").waitFor({ state: "detached", timeout: 120_000 });
+  check("Carol leaves, and is back in her own album", true);
+
+  await anna.getByRole("button", { name: "Invite someone" }).click();
+  const second = await anna.context().newPage();
+  second.on("pageerror", (e) => errors.push(`Anna's second window: ${e.message}`));
+  await second.goto(await linkOn(anna));
+  await join(second, anna, "Anna", "Dan");
+  await decoded(second, "Anna's photos", 2);
+  check("alone, Anna plays the next person in a second window", true);
+
+  const own = await linkFrom(anna);
+  await second.goto(own);
+  await second.getByText("Your album is open in another tab").waitFor();
+  check("her own link, opened by herself, points back to her album", true);
+
+  await anna.close();
+  await ben.getByRole("button", { name: "Invite someone" }).click();
+  await ben.getByText("No link just now").waitFor({ timeout: 60_000 });
+  check("with Anna gone, Ben is told why he can't invite", true);
+  await look(ben, "album-8-anna-gone");
 }
 
 const wanted = process.argv.slice(2);

@@ -4,6 +4,7 @@ import type { PeerSession, PeerSessionInit, SessionState } from "@statewalker/ht
 import { createSession } from "@statewalker/httpeers-member/browser";
 import { useEffect, useRef, useState } from "react";
 import { dropSpentInvitation, followLaterInvitations } from "../shared/invitation-link.js";
+import { AlreadyOpenError, claimThisOrigin } from "../shared/one-tab.js";
 import { EDGE_KEY } from "../shared/policy.js";
 import { needsPermissiveGater, readRelayAddrs } from "../shared/relay.js";
 
@@ -22,6 +23,8 @@ export interface GuestSession {
   state: SessionState | null;
   /** The page could not even begin: the relay's address did not load, say. */
   error: string | null;
+  /** Another tab of this browser has the page. */
+  alreadyOpen: boolean;
   /** Use the invitation in this page's address. */
   join(): void;
   retry(): void;
@@ -31,6 +34,7 @@ export interface GuestSession {
 export function useGuestSession(init: GuestSessionInit): GuestSession {
   const [state, setState] = useState<SessionState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [alreadyOpen, setAlreadyOpen] = useState(false);
   const session = useRef<Promise<PeerSession> | null>(null);
   const first = useRef(init);
 
@@ -39,6 +43,7 @@ export function useGuestSession(init: GuestSessionInit): GuestSession {
     if (session.current != null) return;
     const { rules, mounts, advertisements, joinAtOnce } = first.current;
     const begin = async (): Promise<PeerSession> => {
+      await claimThisOrigin();
       const relayAddrs = await readRelayAddrs();
       const table = createMounts();
       for (const [path, handler] of Object.entries(mounts ?? {})) table.provide(path, handler);
@@ -65,7 +70,10 @@ export function useGuestSession(init: GuestSessionInit): GuestSession {
       async (created) => {
         if (joinAtOnce) await created.start();
       },
-      (err: unknown) => setError(err instanceof Error ? err.message : String(err)),
+      (err: unknown) => {
+        if (err instanceof AlreadyOpenError) setAlreadyOpen(true);
+        else setError(err instanceof Error ? err.message : String(err));
+      },
     );
   }, []);
 
@@ -80,11 +88,15 @@ export function useGuestSession(init: GuestSessionInit): GuestSession {
   }, []);
 
   const withSession = (act: (s: PeerSession) => Promise<void>) => (): void => {
-    session.current?.then(act).catch((err: unknown) => setError(String(err)));
+    session.current?.then(
+      (s) => act(s).catch((err: unknown) => setError(String(err))),
+      () => {}, // It never began, and the page says so already.
+    );
   };
   return {
     state,
     error,
+    alreadyOpen,
     // With no link left this resumes: a guest coming back is still a member.
     join: withSession((s) => (location.hash.includes("=") ? s.join(location.href) : s.start())),
     retry: withSession((s) => s.reconnect()),

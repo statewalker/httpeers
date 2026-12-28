@@ -1,11 +1,11 @@
 /**
- * This person's photos: kept in this browser, so a reload does not empty the
+ * This person's photos in ONE album: kept in this browser, so a reload does not empty the
  * album, and served to the others from here and nowhere else.
  */
 
 import type { FetchHandler } from "@statewalker/httpeers-core";
 import { MemFilesApi } from "@statewalker/webrun-files-mem";
-import { createStore, entries, set, type UseStore } from "idb-keyval";
+import { clear, createStore, entries, set, type UseStore } from "idb-keyval";
 import { createImagesEndpoint, type ImageInfo, imagePath } from "../shared/images.js";
 import { fileToImage } from "../shared/local-image.js";
 
@@ -23,10 +23,14 @@ export interface OwnPhotos {
   urlOf(id: string): string | undefined;
   /** Resolves to what could not be added, in words. */
   add(files: readonly File[]): Promise<string[]>;
+  /** Delete them from this browser. */
+  forget(): Promise<void>;
 }
 
 export async function openOwnPhotos(
-  store: UseStore = createStore("httpeers-album", "photos"),
+  /** The album's hub, or "own". A photo added to one album is never shown in another. */
+  albumId: string,
+  store: UseStore = createStore(`httpeers-album:${albumId}`, "photos"),
 ): Promise<OwnPhotos> {
   const files = new MemFilesApi();
   const images: ImageInfo[] = [];
@@ -52,6 +56,7 @@ export async function openOwnPhotos(
     serve: createImagesEndpoint({ files, images }),
     list: () => [...images],
     urlOf: (id) => urls.get(id),
+    forget: () => clear(store),
     async add(chosen) {
       const problems: string[] = [];
       for (const file of chosen) {
