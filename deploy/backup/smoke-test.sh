@@ -26,7 +26,7 @@ s3() { # rclone against the stand-ins: `live:`, `store:` and `new:`
       host=$(echo $r | tr A-Z a-z)
       export RCLONE_CONFIG_${r}_TYPE=s3 RCLONE_CONFIG_${r}_PROVIDER=Other RCLONE_CONFIG_${r}_FORCE_PATH_STYLE=true \
         RCLONE_CONFIG_${r}_ENDPOINT=http://s3-$host:9000 RCLONE_CONFIG_${r}_REGION=us-east-1 \
-        RCLONE_CONFIG_${r}_ACCESS_KEY_ID='$KEY' RCLONE_CONFIG_${r}_SECRET_ACCESS_KEY='$SECRET'
+        RCLONE_CONFIG_${r}_ACCESS_KEY_ID='$KEY' RCLONE_CONFIG_${r}_SECRET_ACCESS_KEY='"$SECRET"'
     done
     rclone --log-level ERROR "$@"' rclone "$@"
 }
@@ -63,7 +63,7 @@ docker volume create "$P-relay" >/dev/null
 docker volume create "$P-caddy" >/dev/null
 for n in live store new; do
   docker run -d --name "$P-s3-$n" --network "$P-edge" --network-alias "s3-$n" \
-    -e RUSTFS_ACCESS_KEY=$KEY -e RUSTFS_SECRET_KEY=$SECRET -e RUSTFS_VOLUMES=/data \
+    -e RUSTFS_ACCESS_KEY="$KEY" -e RUSTFS_SECRET_KEY="$SECRET" -e RUSTFS_VOLUMES=/data \
     -e RUSTFS_ADDRESS=0.0.0.0:9000 -e RUSTFS_CONSOLE_ENABLE=false "$RUSTFS" >/dev/null
 done
 docker run -d --name "$P-umami" --network "$P-umami" --network-alias umami-db \

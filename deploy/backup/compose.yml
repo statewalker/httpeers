@@ -56,9 +56,27 @@ services:
       - caddy_data:/src/caddy:ro
       # `create_host_path: false`: a wrong path stops the start, where the short form would create
       # an empty folder and back that up.
-      - &edge { type: bind, source: "${BACKUP_EDGE_DIR:?set BACKUP_EDGE_DIR in .env}", target: /src/edge, read_only: true, bind: { create_host_path: false } }
-      - &umami { type: bind, source: "${BACKUP_UMAMI_DIR:?set BACKUP_UMAMI_DIR in .env}", target: /src/umami, read_only: true, bind: { create_host_path: false } }
-      - { type: bind, source: "${BACKUP_LLM_DIR:?set BACKUP_LLM_DIR in .env}", target: /src/llm, read_only: true, bind: { create_host_path: false } }
+      - &edge {
+          type: bind,
+          source: "${BACKUP_EDGE_DIR:?set BACKUP_EDGE_DIR in .env}",
+          target: /src/edge,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
+      - &umami {
+          type: bind,
+          source: "${BACKUP_UMAMI_DIR:?set BACKUP_UMAMI_DIR in .env}",
+          target: /src/umami,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
+      - {
+          type: bind,
+          source: "${BACKUP_LLM_DIR:?set BACKUP_LLM_DIR in .env}",
+          target: /src/llm,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
     healthcheck:
       test: ["CMD", "backup", "healthy"]
       interval: 5m
@@ -81,5 +99,10 @@ services:
       - caddy_data:/src/caddy
       - *edge
       - *umami
-      - { type: bind, source: "${BACKUP_LLM_DIR}", target: /src/llm, bind: { create_host_path: false } }
+      - {
+          type: bind,
+          source: "${BACKUP_LLM_DIR}",
+          target: /src/llm,
+          bind: { create_host_path: false },
+        }
       - ${BACKUP_RESTORE_DIR:-./restored}:/restored
