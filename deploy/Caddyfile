@@ -205,6 +205,46 @@ platform.statewalker.com {
 	reverse_proxy sites:3000
 }
 
+# fsm.statewalker.com: the FSM site (statewalker/statewalker-fsm site/). As vcs.statewalker.com:
+# DNS at Cloudflare, DNS only (grey cloud), resolving here before this block is deployed.
+fsm.statewalker.com {
+	reverse_proxy sites:3000
+}
+
+# statewalker.com: the hub, its blog and Dots (statewalker/statewalker-sites site/). The same DNS
+# rule holds for it and for the four names below, which redirect to it; the path map of the old
+# sites is in statewalker-sites site/README.md, "Old addresses".
+statewalker.com {
+	reverse_proxy sites:3000
+}
+
+www.statewalker.com {
+	redir https://statewalker.com{uri} permanent
+}
+
+# `route` keeps the redirects in the written order: the first that matches answers.
+blog.statewalker.com {
+	route {
+		redir /2021-04-24/extensions-and-extension-points* https://statewalker.com/blog/2021-04-24/extensions-and-extension-points/ permanent
+		redir /2021-06-08/deterministic-hierarchical-finite-state-machine* https://statewalker.com/blog/2021-06-08/deterministic-hierarchical-finite-state-machine/ permanent
+		redir https://statewalker.com/blog/ permanent
+	}
+}
+
+dots.statewalker.com {
+	@dot path_regexp dot ^/(adapter|context|listeners|registry|services|update-tracker)(/|$)
+	route {
+		redir /adapter/newAdapter* https://statewalker.com/dots/adapter/new-adapter/ permanent
+		redir /adapter/getAdapter* https://statewalker.com/dots/adapter/get-adapter/ permanent
+		redir @dot https://statewalker.com/dots/{re.dot.1}/ permanent
+		redir https://statewalker.com/dots/ permanent
+	}
+}
+
+webrun.statewalker.com {
+	redir https://statewalker.com/projects/ permanent
+}
+
 # stats.statewalker.com: Umami, the project sites' visitor statistics (deploy/umami/, its own
 # compose project on the edge network). It serves the tracker script (/script.js) that every site
 # loads and takes the events (/api/send), so a site's `_headers` CSP names this host in
