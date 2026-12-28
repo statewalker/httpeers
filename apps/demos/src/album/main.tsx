@@ -1,7 +1,5 @@
-import { readGuestVisit } from "../shared/scenario-link.js";
 import { renderPage } from "../ui/render.js";
-import { Guest } from "./guest.js";
-import { Host } from "./host.js";
+import { AlbumApp } from "./album-app.js";
+import { readVisit } from "./visit.js";
 
-const guest = readGuestVisit(new URL(location.href), localStorage);
-renderPage(guest == null ? <Host /> : <Guest visit={guest} />);
+renderPage(<AlbumApp visit={readVisit(new URL(location.href))} />);

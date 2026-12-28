@@ -14,11 +14,14 @@ import { Input } from "../ui/primitives/input.js";
 export function JoinAlbum({
   from,
   album,
+  ownAlbum = "",
   name: known,
   onJoin,
 }: {
   from?: string;
   album: string;
+  /** The album this browser already runs, if any. */
+  ownAlbum?: string;
   name: string;
   onJoin: (name: string) => void;
 }) {
@@ -32,7 +35,7 @@ export function JoinAlbum({
           {from == null ? `You are invited to “${album}”` : `${from} invited you to “${album}”`}
         </CardTitle>
         <CardDescription>
-          See the album and add your own photos. There is nothing to install.
+          See the album, add your own photos, and invite others. There is nothing to install.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -61,13 +64,19 @@ export function JoinAlbum({
             />
           </Field>
           <Button type="submit" size="lg">
-            Join {from ?? "the album"}
+            Join the album
           </Button>
           <p className="flex items-start gap-2 text-muted-foreground text-xs">
             <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
             Your photos stay on this device. Only people in the album can see them, over an
             encrypted connection.
           </p>
+          {ownAlbum !== "" && (
+            <p className="text-muted-foreground text-xs">
+              Your own album “{ownAlbum}” closes while you are in this one. Leave this one to open
+              it again.
+            </p>
+          )}
         </form>
       </CardContent>
     </Card>

@@ -10,7 +10,10 @@ const FALLBACK_TYPE = "image/jpeg";
 
 /** The phone: it joins, and sends each photo to the computer's `/inbox`. */
 export function Phone() {
-  const { state, error, retry } = useGuestSession({ rules: photoRules, joinAtOnce: true });
+  const { state, error, alreadyOpen, retry } = useGuestSession({
+    rules: photoRules,
+    joinAtOnce: true,
+  });
   const [photos, setPhotos] = useState<Outgoing[]>([]);
   const files = useRef(new Map<string, File>());
   const sending = useRef(false);
@@ -49,7 +52,7 @@ export function Phone() {
       });
   }, [photos, handle, mark]);
 
-  const message = guestMessage({ state, error, who: "the computer", onRetry: retry });
+  const message = guestMessage({ state, error, alreadyOpen, who: "the computer", onRetry: retry });
   if (message != null) return <Page>{message}</Page>;
   return (
     <PhoneView

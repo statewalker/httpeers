@@ -1,7 +1,7 @@
 /**
  * Publish the built pages to the static host.
  *
- *   node scripts/deploy.mjs --root <dir> [--only hub,images] [--dry-run]
+ *   node scripts/deploy.mjs --root <dir> [--only hub,images] [--create] [--dry-run]
  *
  * The target is one directory per DOMAIN, which is how the bucket is laid out:
  * `<root>/hub.httpeers.net/`, `<root>/images.httpeers.net/`, and so on. In this
@@ -12,9 +12,9 @@
  *
  * WHAT IT WILL NOT DO:
  *
- *   - create a domain directory. Every directory it writes to must already
- *     exist. A typo in a domain name would otherwise publish a page to a
- *     plausible-looking folder nobody serves, and the failure would be silent.
+ *   - create a domain directory unless told to (`--create`). A new directory is a
+ *     new public site, with no other step: the DNS record and the certificate
+ *     are wildcards. A wrong `--root` would otherwise look like a success.
  *   - touch a domain that is not in the table. `img.httpeers.net` and
  *     `test.httpeers.net` live in the same bucket and belong to something else.
  *   - delete anything outside `assets/`. The old deployment left a per-site
@@ -44,10 +44,11 @@ const SITES = {
 };
 
 function parseArgs(argv) {
-  const args = { dryRun: false, only: null, root: null };
+  const args = { create: false, dryRun: false, only: null, root: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--dry-run") args.dryRun = true;
+    else if (a === "--create") args.create = true;
     else if (a === "--root") args.root = argv[++i];
     else if (a === "--only")
       args.only = argv[++i]
@@ -87,9 +88,6 @@ async function deployPage(page, domain, root, dryRun) {
 
   if (!(await exists(from)))
     throw new Error(`${page}: nothing built at ${from} -- run \`npm run build\` first`);
-  // Never created: see the header. An absent directory means the domain is not
-  // provisioned, or the name is wrong, and both should stop the deploy.
-  if (!(await exists(to))) throw new Error(`${page}: no directory for ${domain} under ${root}`);
 
   const files = await walk(from);
   const index = files.find((f) => f === "index.html");
@@ -139,9 +137,9 @@ console.log(
 // in place would send its guests nowhere.
 const targets = pages.flatMap((page) => SITES[page].map((domain) => [page, domain]));
 for (const [page, domain] of targets) {
-  if (!(await exists(join(args.root, domain))))
+  if (!args.create && !(await exists(join(args.root, domain))))
     throw new Error(
-      `${page}: no directory for ${domain} under ${args.root}. Nothing was written; use --only to publish the other pages`,
+      `${page}: no directory for ${domain} under ${args.root}. Nothing was written; --create makes it, which puts the site online`,
     );
 }
 

@@ -1,13 +1,9 @@
 import { classifyConnection } from "@statewalker/httpeers-member";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { type Arrival, createInbox, type Picture } from "../shared/inbox.js";
+import { AlreadyOpenError } from "../shared/one-tab.js";
 import { photoRules } from "../shared/policy.js";
-import {
-  AlreadyOpenError,
-  type Invitation,
-  type ScenarioHost,
-  startScenarioHost,
-} from "../shared/scenario-host.js";
+import { type Invitation, type ScenarioHost, startScenarioHost } from "../shared/scenario-host.js";
 import { ComputerView, type ReceivedPicture } from "./computer-view.js";
 
 const LOOK_AGAIN_MS = 1_000;

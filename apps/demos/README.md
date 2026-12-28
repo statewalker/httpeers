@@ -13,7 +13,7 @@ never heard of httpeers; four **technical pages** are for developers.
 | Scenario | Domains | What a visitor does |
 |---|---|---|
 | `photo` | photo.httpeers.net, photo-guest.httpeers.net | scans a code on the computer and sends it a photo from the phone |
-| `album` | album.httpeers.net, album-guest.httpeers.net | opens an album, invites people, and sees everyone's photos, each served from its owner's device |
+| `album` | album.httpeers.net, album-guest.httpeers.net | opens an album or is invited to one, and adds photos and invites others either way; each photo is served from its owner's device |
 
 The technical pages are four origins that form one mesh:
 
@@ -73,14 +73,32 @@ A ServiceWorker's scope is an origin, and the edge that routes mesh calls is a
 ServiceWorker. Four pages on one origin would share one worker and prove
 nothing.
 
-### A scenario is one build on two origins
+### The album is one app, for whoever opens it and whoever is invited
 
-Whoever starts opens `photo.` and every invitation opens `photo-guest.`
-(`src/shared/scenario-link.ts`). An identity and a ServiceWorker belong to an
-origin, so a visitor with one device can play both parts in two windows, and a
-guest is never mistaken for a host. On this machine the two are `localhost` and
-`127.0.0.1`: open the dev server as `localhost`. Both domains must exist before
-either scenario is published; `deploy.mjs` checks that first.
+An invitation opens the same address and the same screen. Everybody in the album
+adds photos, invites and removes. The page of the person who started it also runs
+the hub; that is the only difference, and it is invisible until that page closes:
+then nobody can join, be removed, or stay connected for long.
+
+- Inviting and removing are requests to the hub (`src/album/door.ts`), allowed to
+  every member by `albumRules()`. The starter's page sends the same ones.
+- A browser shows one album at a time. Photos are stored per album, so joining
+  one never shows the others what was added to another.
+- `album-guest.` serves the same build. Only the "in a new window" link opens it:
+  a browser keeps one identity per origin, so somebody trying it alone needs a
+  second origin to be a second person. Here the two are `localhost` and
+  `127.0.0.1`: open the dev server as `localhost`.
+
+### The photo demo has two sides
+
+The computer receives and the phone sends, so they are two screens, and every
+link opens `photo-guest.` (`src/shared/scenario-link.ts`).
+
+### A new domain is a new folder
+
+`*.httpeers.net` is served from the bucket by folder name, behind a wildcard DNS
+record and certificate. `deploy.mjs --create` makes the folders that are missing;
+without it, a missing one stops the deploy before anything is written.
 
 ### Pages read the relay address at runtime
 
@@ -162,9 +180,7 @@ dimensions decodes in the consumer's gallery.
 ### The deploy script refuses more than it does
 
 A write to the bucket is live immediately, hence `--dry-run`, and hence the
-refusals: `deploy.mjs` never creates a domain directory (an absent one is a typo
-or an unprovisioned domain, and publishing to a folder nobody serves fails
-silently), never touches a domain outside its table (`img.` and
+refusals: `deploy.mjs` creates a domain directory only with `--create`, never touches a domain outside its table (`img.` and
 `test.httpeers.net` share the bucket), and never deletes outside `assets/`. It
 does empty `assets/`, because those file names are content-hashed: a new bundle
 never overwrites the old one, it accumulates beside it.

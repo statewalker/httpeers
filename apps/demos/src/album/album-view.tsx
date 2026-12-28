@@ -16,15 +16,20 @@ import type { Person } from "./people.js";
 
 export interface AlbumViewProps {
   album: string;
+  /** Whoever started it. */
+  host: string;
   /** This page's person first. */
   people: Person[];
   /** This page's own connection. */
   link: LinkState;
   photoUrl: (person: Person, photoId: string) => string | undefined;
   onAdd: (files: File[]) => Promise<string[]>;
-  /** Only whoever started the album can let people in, and out. */
-  onInvite?: () => void;
-  onRemove?: (person: Person) => void;
+  onInvite: () => void;
+  onRemove: (person: Person) => void;
+  /** Absent for whoever started the album. */
+  onLeave?: () => void;
+  /** Something that did not work, and why. */
+  notice?: string | null;
 }
 
 const SERVE = `// Every page in the album serves its own photos.
@@ -38,12 +43,15 @@ const { images } = await res.json();`;
 
 export function AlbumView({
   album,
+  host,
   people,
   link,
   photoUrl,
   onAdd,
   onInvite,
   onRemove,
+  onLeave,
+  notice,
 }: AlbumViewProps) {
   const others = people.filter((p) => !p.self);
   const here = others.filter((p) => p.online).length;
@@ -68,13 +76,17 @@ export function AlbumView({
         </PageTitle>
         <div className="flex flex-wrap gap-2">
           <AddPhotos disabled={people.length === 0} onAdd={onAdd} />
-          {onInvite != null && (
-            <Button variant="outline" disabled={link !== "connected"} onClick={onInvite}>
-              <UserPlus /> Invite someone
-            </Button>
-          )}
+          <Button variant="outline" disabled={link !== "connected"} onClick={onInvite}>
+            <UserPlus /> Invite someone
+          </Button>
         </div>
       </div>
+
+      {notice != null && (
+        <p role="alert" className="text-destructive text-sm">
+          {notice}
+        </p>
+      )}
 
       {people.map((person) => (
         <PersonPhotos
@@ -99,9 +111,25 @@ export function AlbumView({
           </p>
           <p>
             That is also the limit: when someone closes their page, their photos can't be loaded
-            until they come back. Whoever started the album has to stay for new people to join.
+            until they come back. {others.some((p) => p.host) ? `${host}'s` : "Your"} page is where
+            people meet, so it has to stay open for anyone to join or be removed.
           </p>
         </HowItWorked>
+      )}
+
+      {onLeave != null && (
+        <div>
+          <Confirm
+            trigger="Leave this album"
+            label="Leave this album"
+            title={`Leave “${album}”?`}
+            action="Leave"
+            onConfirm={onLeave}
+          >
+            You and your photos leave it, and the copies this page kept are deleted from this
+            browser. To come back you need a new invitation.
+          </Confirm>
+        </div>
       )}
     </Page>
   );

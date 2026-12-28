@@ -8,6 +8,7 @@ import type { FetchHandler } from "@statewalker/httpeers-core";
 import { loadOrCreateIdentity } from "@statewalker/httpeers-member";
 import { idbBytesBackend } from "@statewalker/httpeers-member/browser";
 import { type HubHandle, startHub } from "./hub-runtime.js";
+import { claimThisOrigin } from "./one-tab.js";
 import { EDGE_KEY } from "./policy.js";
 import { needsPermissiveGater, readRelayAddrs } from "./relay.js";
 import { type InvitedBy, scenarioInvitation } from "./scenario-link.js";
@@ -22,28 +23,6 @@ export interface Invitation {
 
 export interface ScenarioHost extends HubHandle {
   invite(from?: InvitedBy): Promise<Invitation>;
-  /** Forget a member and stop the token it is holding. */
-  remove(peerId: string): void;
-}
-
-/** The page is open in another tab of this browser, which already runs this hub. */
-export class AlreadyOpenError extends Error {}
-
-/** One hub per origin: two would share an identity and take turns answering for it. */
-async function claimThisOrigin(): Promise<void> {
-  if (navigator.locks == null) return;
-  await new Promise<void>((resolve, reject) => {
-    navigator.locks
-      .request("httpeers-demo-host", { ifAvailable: true }, (lock) => {
-        if (lock == null) {
-          reject(new AlreadyOpenError("another tab holds the hub"));
-          return;
-        }
-        resolve();
-        return new Promise(() => {}); // Held until the page goes away.
-      })
-      .catch(reject);
-  });
 }
 
 export async function startScenarioHost(init: {
@@ -73,10 +52,6 @@ export async function startScenarioHost(init: {
         hubPeerId: handle.peerId,
       };
       return { id, url: scenarioInvitation(new URL(location.href), blob, from), expiresAt };
-    },
-    remove(peerId) {
-      handle.hub.members.remove(peerId);
-      handle.hub.revocations.revoke(peerId);
     },
   };
 }

@@ -6,8 +6,14 @@ import { Input } from "../ui/primitives/input.js";
 
 const MAX_NAME = 40;
 
-export function StartAlbum({ onStart }: { onStart: (me: string, album: string) => void }) {
-  const [me, setMe] = useState("");
+export function StartAlbum({
+  name,
+  onStart,
+}: {
+  name: string;
+  onStart: (me: string, album: string) => void;
+}) {
+  const [me, setMe] = useState(name);
   const [album, setAlbum] = useState("Holiday photos");
   const [asked, setAsked] = useState(false);
   const missing = (value: string, words: string) =>
@@ -31,7 +37,7 @@ export function StartAlbum({ onStart }: { onStart: (me: string, album: string) =
             <Field
               id="me"
               label="Your name"
-              hint="Your guests see it beside your photos."
+              hint="The others see it beside your photos."
               error={missing(me, "Type your name first.")}
             >
               <Input
