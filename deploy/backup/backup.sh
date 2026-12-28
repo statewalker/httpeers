@@ -48,8 +48,10 @@ repository_ready() {
 copy_sites() {
   live_remote || return 1
   # Kept between runs, so a day's copy moves only what changed.
+  # Compared by size and the storage's own time: an object uploaded in pieces has no MD5, and
+  # --checksum would then miss a change that keeps the size.
   mkdir -p "$1/bucket"
-  rclone sync "live:$SITES_BUCKET" "$1/bucket" --checksum --stats-one-line --log-level NOTICE
+  rclone sync "live:$SITES_BUCKET" "$1/bucket" --use-server-modtime --stats-one-line --log-level NOTICE
 }
 
 copy_umami() {

@@ -99,7 +99,7 @@ after the restore, and change the names in the stacks' settings and in Umami's w
 
 ## Test
 
-`./smoke-test.sh` needs Docker and takes about a minute. It fills small stand-ins of every
+`./smoke-test.sh` needs Docker and takes about a minute and a half. It fills small stand-ins of every
 service, backs them up, wipes them, restores them (the sites into another S3 service and bucket)
 and compares; and it checks the failures: a database that is down, a wrong password, a missed day,
-a restore over existing data. CI runs it on every change here.
+a restore over existing data or from a damaged backup. CI runs it on every change here.

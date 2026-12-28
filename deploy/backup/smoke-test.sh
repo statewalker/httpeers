@@ -2,7 +2,7 @@
 # The backup, end to end, on this machine: small stand-ins of every service are filled, backed up
 # into a second S3 service, wiped, restored and compared. Then everything it made is removed.
 #
-#   deploy/backup/smoke-test.sh       # needs Docker; builds the image; about a minute
+#   deploy/backup/smoke-test.sh       # needs Docker; builds the image; about a minute and a half
 #
 # It names its own networks, volumes and containers (prefix below), so it can run beside a real
 # deployment. No name of ours is used: the restored sites go to another endpoint and bucket.
@@ -111,6 +111,10 @@ until s3 mkdir live:live-sites 2>/dev/null && s3 mkdir store:backups 2>/dev/null
   i=$((i + 1)); [ "$i" -lt 30 ] || fail "the S3 stand-ins do not answer"; sleep 1
 done
 s3 copy /s3 live:live-sites
+# Streamed, so uploaded in pieces: the storage then has no MD5 to compare it by.
+blob() { head -c 300000 /dev/zero | tr '\0' "$1"; }
+blob A | s3 rcat live:live-sites/site.example/streamed.bin
+blob A >"$T/s3/site.example/streamed.bin"
 for db in umami litellm; do
   i=0
   until docker exec "$P-$db" pg_isready -q -h 127.0.0.1 -U $db; do
@@ -140,9 +144,12 @@ ok "first backup made, checked and encrypted"
 docker stop -t 1 "$P-umami" >/dev/null
 s3 deletefile live:live-sites/site.example/index.html
 echo "changed" | s3 rcat live:live-sites/new.txt
+blob B | s3 rcat live:live-sites/site.example/streamed.bin
 expect_failure "BACKUP FAILED: umami" backup once
 [ "$(backup list | grep -c ' umami ')" = 1 ] || fail "a failed part was stored"
 [ "$(backup list | grep -c ' sites ')" = 2 ] || fail "the sites were not stored beside a failing part"
+compose exec -T backup sh -c 'restic restore -q --tag sites latest:/work/stage/sites --target /tmp/s &&
+  tr -d B </tmp/s/bucket/site.example/streamed.bin | cmp - /dev/null' || fail "a file replaced by one of the same size was not backed up"
 docker start "$P-umami" >/dev/null
 ok "a failing part does not stop the others, and fails the run"
 
@@ -161,7 +168,30 @@ for part in sites umami llm-db llm-hub relay caddy; do
 done
 ok "a restore refuses to overwrite"
 
-# ── 5. Everything is lost; everything comes back, the sites on ANOTHER S3 service ──
+# ── 5. A restore that cannot read the backup fails, and leaves what is there alone ──
+relay_key() { docker run --rm -v "$P-relay:/r" --entrypoint cat "$PG" /r/.httpeers/relay.key; }
+for part in relay caddy llm-hub; do
+  for force in "" --force; do
+    if compose run --rm -T -e RESTIC_PASSWORD=wrong restore $part $force >"$T/out" 2>&1; then
+      cat "$T/out"; fail "restore $part $force succeeded with a wrong password"
+    fi
+    if grep -q RESTORED "$T/out"; then fail "restore $part says RESTORED after a failure"; fi
+  done
+done
+# A second file whose data then goes missing from the repository: the key alone still arrives.
+docker run --rm -v "$P-relay:/r" --entrypoint sh "$PG" -c 'head -c 3000000 /dev/urandom >/r/extra'
+s3 copy store:backups store:kept
+compose exec -T -e BACKUP_PARTS=relay backup backup once >/dev/null 2>&1 || fail "backup of the relay alone"
+big=$(s3 lsf -R --files-only --format sp --separator ' ' store:backups/data | sort -n | awk '$1 > 2900000 && $1 < 3200000 {print $2}' | tail -n 1)
+[ -n "$big" ] || fail "no pack to remove"
+s3 deletefile "store:backups/data/$big"
+if restore relay --force >"$T/out" 2>&1; then cat "$T/out"; fail "a damaged backup was restored"; fi
+[ "$(relay_key)" = relay-key ] || fail "a failed restore touched the relay's key"
+[ "$(docker run --rm -v "$P-relay:/r" --entrypoint sh "$PG" -c 'wc -c </r/extra')" = 3000000 ] || fail "a failed restore replaced live data"
+s3 sync store:kept store:backups
+ok "a restore that fails says so and touches nothing"
+
+# ── 6. Everything is lost; everything comes back, the sites on ANOTHER S3 service ──
 sites_snapshot=$(backup list | awk '/ sites /{print $1; exit}')
 echo "drop table website; create table newer(id int);" | sql umami
 echo 'drop table "LiteLLM_VerificationToken";' | sql litellm
@@ -176,7 +206,7 @@ restore umami --force || fail "restore umami"
 for part in llm-db llm-hub relay caddy; do restore $part || fail "restore $part"; done
 restore fetch config /restored || fail "fetch config"
 
-s3 check /s3 new:renamed-sites || fail "the sites differ"
+s3 check --download /s3 new:renamed-sites || fail "the sites differ"
 [ "$(echo 'select string_agg(name, $$,$$ order by id) from website' | sql umami)" = one,two ] || fail "Umami's data differs"
 [ "$(echo "select count(*) from information_schema.tables where table_name = 'newer'" | sql umami)" = 0 ] || fail "--force left a newer table"
 [ "$(echo 'select token from "LiteLLM_VerificationToken"' | sql litellm)" = t1 ] || fail "LiteLLM's data differs"

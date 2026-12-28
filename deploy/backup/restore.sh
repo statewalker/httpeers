@@ -31,12 +31,14 @@ done
 # shellcheck disable=SC2086
 set -- $ARGS
 
+# Each step returns its own failure, so that it stops the restore however `fetch` is called: the
+# shell drops `set -e` inside a function called before `&&` or in an `if`.
 fetch() { # <part> <dir>
-  mkdir -p "$2"
+  mkdir -p "$2" || return 1
   if [ "$SNAPSHOT" = latest ]; then
-    restic restore --quiet --host "$HOST" --tag "$1" --target "$2" "latest:$STAGE/$1"
+    restic restore --quiet --host "$HOST" --tag "$1" --target "$2" "latest:$STAGE/$1" || return 1
   else
-    restic restore --quiet --target "$2" "$SNAPSHOT:$STAGE/$1"
+    restic restore --quiet --target "$2" "$SNAPSHOT:$STAGE/$1" || return 1
   fi
   part_is_whole "$1" "$2"
 }
@@ -82,8 +84,10 @@ sites)
   fi
   fetch sites "$TMP"
   rclone mkdir "live:$SITES_BUCKET"
-  rclone sync "$TMP/bucket" "live:$SITES_BUCKET" --checksum --log-level NOTICE
-  rclone check "$TMP/bucket" "live:$SITES_BUCKET" --log-level NOTICE
+  # Every file is written and read back: an object uploaded in pieces has no MD5, so comparing
+  # hashes would pass over one that differs and has the same size.
+  rclone sync "$TMP/bucket" "live:$SITES_BUCKET" --ignore-times --log-level NOTICE
+  rclone check "$TMP/bucket" "live:$SITES_BUCKET" --download --log-level NOTICE
   ;;
 umami)
   PGPASSWORD=${BACKUP_UMAMI_DB_PASSWORD:-$(env_value "$UMAMI/.env" UMAMI_DB_PASSWORD)}
@@ -97,9 +101,18 @@ llm-db)
   fetch llm "$TMP"
   into_database "$TMP/litellm.dump" "$LLM_DB_HOST" "${BACKUP_LLM_DB_USER:-litellm}" "${BACKUP_LLM_DB_NAME:-litellm}"
   ;;
-llm-hub) fetch llm "$TMP" && into_folder llm hub "$LLM/data/hub" ;;
-relay) fetch relay "$TMP" && into_folder relay key /src/relay ;;
-caddy) fetch caddy "$TMP" && into_folder caddy data /src/caddy ;;
+llm-hub)
+  fetch llm "$TMP"
+  into_folder llm hub "$LLM/data/hub"
+  ;;
+relay)
+  fetch relay "$TMP"
+  into_folder relay key /src/relay
+  ;;
+caddy)
+  fetch caddy "$TMP"
+  into_folder caddy data /src/caddy
+  ;;
 *) sed -n '2,20p' "$0"; exit 2 ;;
 esac
 say "RESTORED: $part"
