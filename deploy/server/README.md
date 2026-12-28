@@ -107,6 +107,7 @@ GitHub Actions
 | `<DEPLOY_PATH>/images.env` | `RELAY_IMAGE=…` / `SITES_IMAGE=…`: the image each service runs; absent means `:latest` |
 | `<DEPLOY_PATH>/releases/`, `previous/` | the files of the last three commits, and those a failed deploy goes back to |
 | `<DEPLOY_PATH>/deploy.log` | one line per deploy: what, commit, ok or FAILED |
+| `<DEPLOY_PATH>/compose.log` | what compose said in the last deploys, for the deploy user only: the workflow's log is public and says only that it failed |
 
 ## On a server that already runs
 
