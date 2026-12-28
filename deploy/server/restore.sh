@@ -64,12 +64,31 @@ restore() {
   llm_network=$(network httpeers-llm_appliance httpeers-restore-llm)
   in_backup --progress quiet run --rm -T restore "$@"
 }
+STOPPED=""
 cleanup() {
+  status=$?
+  if [ "$status" != 0 ]; then
+    echo "RESTORE FAILED: see above. The same command with --force starts it over." >&2
+    if [ -n "$STOPPED" ]; then
+      echo "THE RELAY AND CADDY WERE STOPPED for it. To start them on what is there now: cd $EDGE && docker compose up -d" >&2
+    fi
+  fi
   in_backup --profile restore down -v >/dev/null 2>&1 || true
   docker network rm httpeers-restore-edge httpeers-restore-umami httpeers-restore-llm >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
+
+# As the folder's owner: files that root made there would stop every later deploy from CI.
+deploy() { # <edge or LLM folder> <arguments of its deploy.sh...>
+  root=$1
+  shift
+  if [ "$(id -u)" = 0 ]; then
+    runuser -u "$(stat -c %U "$root")" -- env -u SSH_ORIGINAL_COMMAND "$root/bin/deploy.sh" "$@"
+  else
+    env -u SSH_ORIGINAL_COMMAND "$root/bin/deploy.sh" "$@"
+  fi
+}
 
 # The databases fill themselves on their first start, so whether they held anything is asked now.
 empty() { # <docker mount source>
@@ -84,8 +103,20 @@ if [ -z "$FORCE" ]; then
   [ -z "$LLM_SHA" ] || [ ! -e "$LLM/data/postgres" ] || die "LiteLLM's database exists here. Nothing was changed; --force replaces it"
 fi
 
+# Before anything is stopped or replaced: the backup opens, and every part of it is whole.
+say "reading the backup"
+grep -q '^BACKUP_HOST=.' "$FROM" || die "$FROM does not say BACKUP_HOST, the old server's name in the backup"
+for part in relay caddy sites umami ${LLM_SHA:+llm}; do
+  restore fetch "$part" /tmp/whole >/dev/null || die "the backup's part '$part' cannot be read. Nothing was changed"
+done
+
 say "the identities: the relay's key, the certificates${LLM_SHA:+, the hub}"
-if [ -n "$FORCE" ] && [ -f "$EDGE/docker-compose.yml" ]; then (cd "$EDGE" && docker compose stop relay caddy); fi
+if [ -n "$FORCE" ] && [ -f "$EDGE/docker-compose.yml" ]; then
+  STOPPED=1
+  # The relay's container goes too: its log holds the identity it had, and `deploy edge` would take
+  # the restored one for a loss.
+  (cd "$EDGE" && docker compose stop caddy && docker compose rm -sf relay) >/dev/null 2>&1
+fi
 restore relay $FORCE
 restore caddy $FORCE
 if [ -n "$LLM_SHA" ]; then
@@ -94,10 +125,10 @@ if [ -n "$LLM_SHA" ]; then
 fi
 
 say "the stacks, at $SHA"
-unset SSH_ORIGINAL_COMMAND
-"$EDGE/bin/deploy.sh" deploy edge "$SHA"
-"$EDGE/bin/deploy.sh" deploy umami "$SHA"
-[ -z "$LLM_SHA" ] || "$LLM/bin/deploy.sh" deploy "$LLM_SHA"
+deploy "$EDGE" deploy edge "$SHA"
+STOPPED=""
+deploy "$EDGE" deploy umami "$SHA"
+[ -z "$LLM_SHA" ] || deploy "$LLM" deploy "$LLM_SHA"
 
 say "the sites"
 # shellcheck disable=SC2086
@@ -113,12 +144,12 @@ if [ -n "$LLM_SHA" ]; then
   say "the LLM appliance's database"
   (cd "$LLM/current" && docker compose stop hub litellm >/dev/null 2>&1)
   restore llm-db --force
-  "$LLM/bin/deploy.sh" redeploy
+  deploy "$LLM" redeploy
 fi
 
 say "the first backup of this server"
 if docker network inspect httpeers-llm_appliance >/dev/null 2>&1; then
-  "$EDGE/bin/deploy.sh" deploy backup "$SHA"
+  deploy "$EDGE" deploy backup "$SHA"
 else
   say "not started: it joins the LLM appliance's network, and that is not deployed here"
 fi

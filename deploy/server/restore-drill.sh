@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # A whole server is lost and comes back on a new one, under other domain names: the real relay,
 # sites server, Umami and RustFS, prepared by bootstrap.sh, run by deploy.sh, backed up into a
-# second RustFS, brought back by restore.sh. About three minutes.
+# second RustFS, brought back by restore.sh. About five minutes.
 #
 #   sudo SMOKE_ON_THIS_MACHINE=1 deploy/server/restore-drill.sh
 #
@@ -33,11 +33,13 @@ lose_the_server() {
   userdel -r "$WHO" >/dev/null 2>&1 || true
   rm -rf "${T:?}/$1"
 }
+LOOP=""
 cleanup() {
+  [ -z "$LOOP" ] || kill "$LOOP" 2>/dev/null || true
+  docker rm -fv drill-store drill-registry >/dev/null 2>&1 || true
   lose_the_server new
   lose_the_server old
-  docker rm -fv drill-store drill-registry >/dev/null 2>&1 || true
-  docker network rm httpeers-llm_appliance >/dev/null 2>&1 || true
+  docker network rm httpeers-llm_appliance httpeers-restore-edge httpeers_edge >/dev/null 2>&1 || true
   rm -rf "$T"
 }
 trap cleanup EXIT
@@ -135,16 +137,19 @@ lose_the_server old
 prepare new
 restore() {
   deploy/server/restore.sh --from "$T/old-backup.env" --commit "$SHA" --path "$T/new" --llm-path "$T/new-llm" \
-    --rename example.net=moved.test --rename example.org=moved-org.test
+    --rename example.net=moved.test --rename example.org=moved-org.test "$@"
 }
 # The store is a provider elsewhere: reachable from every network there is.
-(while [ ! -e "$T/done" ]; do
-  for n in httpeers-restore-edge httpeers_edge; do docker network connect "$n" drill-store 2>/dev/null || true; done
-  sleep 0.2
-done) &
+provider_elsewhere() {
+  (while [ -d "$T" ]; do
+    for n in httpeers-restore-edge httpeers_edge; do docker network connect "$n" drill-store 2>/dev/null || true; done
+    sleep 0.2
+  done) &
+  LOOP=$!
+}
+provider_elsewhere
 start=$(date +%s)
-if ! restore >"$T/out" 2>&1; then touch "$T/done"; cat "$T/out"; fail "the restore"; fi
-touch "$T/done"
+restore >"$T/out" 2>&1 || { cat "$T/out"; fail "the restore"; }
 grep -E '^──|site ' "$T/out"
 ok "restored with one command in $(($(date +%s) - start)) seconds"
 
@@ -169,4 +174,24 @@ if restore >"$T/out" 2>&1; then fail "a second restore replaced a running server
 grep -q "Nothing was changed" "$T/out" || { cat "$T/out"; fail "the refusal is not explained"; }
 [ "$(peer_id)" = "$identity" ] || fail "the refused restore touched the relay"
 ok "a restore over existing data is refused"
+
+# ── 5. CI can still deploy, and --force replaces a wrong identity ──
+su "$WHO" -s /bin/sh -c "$T/new/bin/deploy.sh status" >"$T/out" 2>&1 || { cat "$T/out"; fail "the deploy user cannot deploy after a restore"; }
+sed 's/^RESTIC_PASSWORD=.*/RESTIC_PASSWORD=wrong/' "$T/old-backup.env" >"$T/wrong.env"
+if deploy/server/restore.sh --from "$T/wrong.env" --commit "$SHA" --path "$T/new" --llm-path "$T/new-llm" --force >"$T/out" 2>&1; then
+  fail "restored with a wrong password"
+fi
+grep -q "Nothing was changed" "$T/out" || { cat "$T/out"; fail "a backup that does not open is not explained"; }
+[ "$(docker inspect -f '{{.State.Running}}' httpeers_relay httpeers_caddy | sort -u)" = true ] || fail "a backup that does not open stopped the server"
+(cd "$T/new" && docker compose rm -sf relay >/dev/null 2>&1)
+docker run --rm -v httpeers_relay_key:/k --entrypoint find "$IMAGE" /k -mindepth 1 -delete
+deploy/server/bootstrap.sh --user "$WHO" --path "$T/new" --llm-path "$T/new-llm" --no-firewall --new-relay-key >/dev/null
+(cd "$T/new" && docker compose up -d relay >/dev/null 2>&1)
+i=0
+until [ -n "$(peer_id)" ]; do i=$((i + 1)); [ "$i" -lt 30 ] || fail "no relay"; sleep 1; done
+[ "$(peer_id)" != "$identity" ] || fail "the relay was not given another identity"
+restore --force >"$T/out" 2>&1 || { cat "$T/out"; fail "restore --force"; }
+[ "$(peer_id)" = "$identity" ] || fail "--force did not bring the identity back"
+page one.mesh.moved.test | grep -q "200 .*first site" || fail "the site is gone after --force"
+ok "the deploy user still deploys; a wrong password changes nothing; --force replaces a wrong identity"
 echo "DRILL OK"

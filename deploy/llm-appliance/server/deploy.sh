@@ -30,7 +30,8 @@
 #   deploy.log           one line per deploy
 set -eu
 
-ROOT=${LLM_APPLIANCE_ROOT:-/opt/httpeers-llm}
+# The folder above this script, wherever bootstrap.sh installed it.
+ROOT=${LLM_APPLIANCE_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
 IMAGE_REPO=ghcr.io/statewalker/httpeers-hub
 KEEP_RELEASES=3
 
