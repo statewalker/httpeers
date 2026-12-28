@@ -6,6 +6,7 @@
 #   backup verify    brings the newest snapshot of every part back and checks it
 #   backup healthy   exits 0 while the last complete backup is recent: the container's health
 #   backup list      the snapshots
+#   backup history [<site>]   the sites whose versions are kept, or one site's versions
 #
 # EVERY PART IS ITS OWN SNAPSHOT, and a part that fails is not stored and does not stop the
 # others: a database that is down must not cost a day of the sites' backup, and an empty copy
@@ -13,6 +14,7 @@
 set -eu
 set -o pipefail
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
+. "$(dirname "$(readlink -f "$0")")/history.sh"
 
 INTERVAL=${BACKUP_INTERVAL_SECONDS:-86400}
 RETRY=${BACKUP_RETRY_SECONDS:-3600}
@@ -54,6 +56,26 @@ copy_sites() {
   rclone sync "live:$SITES_BUCKET" "$1/bucket" --use-server-modtime --stats-one-line --log-level NOTICE
 }
 
+copy_history() {
+  # From a half-copied bucket it would record sites that were never published so.
+  [ -n "$SITES_COPIED" ] || { err "history: the sites were not copied in this run"; return 1; }
+  # The bundles are kept between runs. When they are lost, the ones already stored come first: a
+  # history begun anew would otherwise take their place in the newest snapshot.
+  if [ -z "$(ls -A "$1")" ]; then
+    stored=$(restic snapshots --host "$HOST" --tag history --latest 1 --json) || return 1
+    case "$stored" in
+    *'"tree"'*)
+      # Beside its place, and moved there whole: a run after an interrupted restore would take the
+      # half that arrived for all there is, and its shorter history would replace the stored one.
+      rm -rf "$WORK/history-restore"
+      restic restore --quiet --host "$HOST" --tag history --target "$WORK/history-restore" "latest:$STAGE/history" || return 1
+      rmdir "$1" && mv "$WORK/history-restore" "$1" || return 1
+      ;;
+    esac
+  fi
+  record_history "$STAGE/sites/bucket" "$1"
+}
+
 copy_umami() {
   PGPASSWORD=${BACKUP_UMAMI_DB_PASSWORD:-$(env_value "$UMAMI/.env" UMAMI_DB_PASSWORD)}
   export PGPASSWORD
@@ -90,15 +112,21 @@ copy_config() {
   if [ -L "$LLM/current" ]; then readlink "$LLM/current" >"$1/llm/current"; fi
 }
 
+kept() { [ "$1" = sites ] || [ "$1" = history ]; }
+
 store() { # <part>
   local dir="$STAGE/$1"
-  [ "$1" = sites ] || rm -rf "$dir"
+  kept "$1" || rm -rf "$dir"
   mkdir -p "$dir"
   "copy_$1" "$dir" || return 1
   part_is_whole "$1" "$dir" || return 1
   restic backup --quiet --host "$HOST" --tag "$1" "$dir" || return 1
-  # The copies hold secrets and are not needed any more; the sites' copy is public.
-  [ "$1" = sites ] || rm -rf "$dir"
+  if [ "$1" = history ] && [ -s "$WORK/history-failed" ]; then
+    err "history: stored, except the newest version of: $(tr '\n' ' ' <"$WORK/history-failed")"
+    return 1
+  fi
+  # The copies hold secrets and are not needed any more; the sites and their history are public.
+  kept "$1" || rm -rf "$dir"
 }
 
 # One backup or check at a time: a person's `backup once` and the daily run share the same folders.
@@ -118,11 +146,15 @@ once() {
     return 1
   fi
   restic unlock --quiet || true # stale locks only: those of a run that was killed
+  SITES_COPIED=""
   for part in $PARTS; do
     # In a child, so that no failure and no variable of one part reaches the next.
-    if (store "$part"); then say "ok: $part"; else
+    if (store "$part"); then
+      say "ok: $part"
+      if [ "$part" = sites ]; then SITES_COPIED=1; fi
+    else
       failed="$failed $part"
-      [ "$part" = sites ] || rm -rf "${STAGE:?}/$part"
+      kept "$part" || rm -rf "${STAGE:?}/$part"
       err "FAILED: $part"
     fi
   done
@@ -152,7 +184,8 @@ verify() {
   restic check --quiet --read-data-subset="${BACKUP_CHECK_SUBSET:-10%}" || bad=" repository"
   for part in $PARTS; do
     if restic restore --quiet --host "$HOST" --tag "$part" --target "$out/$part" "latest:$STAGE/$part" &&
-      part_is_whole "$part" "$out/$part"; then say "restored: $part"; else bad="$bad $part"; fi
+      part_is_whole "$part" "$out/$part" &&
+      { [ "$part" != history ] || history_opens "$out/$part"; }; then say "restored: $part"; else bad="$bad $part"; fi
     rm -rf "${out:?}/$part"
   done
   if [ -n "$bad" ]; then
@@ -181,6 +214,12 @@ daemon() {
   done
 }
 
+versions() { # [<site>]
+  if [ -z "${1:-}" ]; then ls "$STAGE/history"; return; fi
+  if skipped "$1" || [ ! -d "$WORK/history/$1.git" ]; then err "no history of '$1'"; return 1; fi
+  site_git "$WORK/history/$1.git" log --date=format:'%Y-%m-%d %H:%M' --format='%h  %cd' --shortstat "$HISTORY_BRANCH" --
+}
+
 # A missed day turns the container unhealthy, and so does a backup that could not be restored.
 healthy() {
   [ "$(since backup)" -le $((INTERVAL + 2 * RETRY)) ] || { echo "no complete backup for $(since backup) s"; return 1; }
@@ -194,5 +233,6 @@ once) (once) ;;
 verify) (verify) ;;
 healthy) healthy ;;
 list) restic snapshots --host "$HOST" ;;
-*) sed -n '2,9p' "$0"; exit 2 ;;
+history) versions "${2:-}" ;;
+*) sed -n '2,10p' "$0"; exit 2 ;;
 esac

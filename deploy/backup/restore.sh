@@ -3,6 +3,8 @@
 #
 #   restore fetch <part>|all <dir>   the files of the newest snapshot, into <dir>; changes nothing else
 #   restore sites                    into the storage BACKUP_SITES_ENDPOINT names (any S3 service)
+#   restore site <host> <version> [<dir>]   one site as it was (`backup history <host>` lists its
+#                                    versions), into that storage or, with <dir>, into a folder
 #   restore umami | llm-db           into that stack's running database, replacing what it holds
 #   restore relay | caddy | llm-hub  into that volume or folder, which must be empty
 #
@@ -19,6 +21,7 @@
 set -eu
 set -o pipefail
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
+. "$(dirname "$(readlink -f "$0")")/history.sh"
 STAGE=$WORK/stage
 umask 077
 
@@ -95,7 +98,11 @@ if [ "$part" = fetch ]; then
   [ $# -eq 3 ] || { err "restore fetch <part>|all <dir>"; exit 2; }
   parts=$2
   if [ "$2" = all ]; then parts=$PARTS; fi
-  for p in $parts; do fetch "$p" "$3/$p"; say "fetched $p into $3/$p"; done
+  missing=""
+  for p in $parts; do
+    if fetch "$p" "$3/$p"; then say "fetched $p into $3/$p"; else missing="$missing $p"; fi
+  done
+  [ -z "$missing" ] || { err "NOT FETCHED:$missing"; exit 1; }
   exit 0
 fi
 
@@ -115,6 +122,38 @@ sites)
   # hashes would pass over one that differs and has the same size.
   rclone sync "$TMP/bucket" "live:$SITES_BUCKET" --ignore-times --log-level NOTICE
   rclone check "$TMP/bucket" "live:$SITES_BUCKET" --download --log-level NOTICE
+  ;;
+site)
+  site=${2:-} version=${3:-} into=${4:-}
+  if skipped "$site" || ! printf '%s' "$version" | grep -Eq '^[0-9a-f]{4,64}$'; then
+    err "restore site <host> <version> [<dir>]"
+    exit 2
+  fi
+  if [ -z "$into" ]; then
+    live_remote
+    if [ -z "$FORCE" ] && [ -n "$(rclone lsf "live:$SITES_BUCKET/$site" --max-depth 1 2>/dev/null | head -n 1)" ]; then
+      refuse "$site is published now"
+    fi
+  elif [ -n "$(find "$into" -mindepth 1 2>/dev/null | head -n 1)" ] && [ -z "$FORCE" ]; then
+    refuse "$into is not empty"
+  fi
+  if [ "$SNAPSHOT" = latest ]; then
+    restic restore --quiet --host "$HOST" --tag history --target "$TMP/bundles" "latest:$STAGE/history/$site"
+  else
+    restic restore --quiet --target "$TMP/bundles" "$SNAPSHOT:$STAGE/history/$site"
+  fi
+  rebuild_repository "$TMP/bundles" "$TMP/site.git"
+  mkdir -p "$TMP/files"
+  site_files "$TMP/site.git" "$TMP/files" checkout --quiet "$version" -- . ||
+    { err "no version $version of $site"; exit 1; }
+  if [ -n "$into" ]; then
+    mkdir -p "$into"
+    rclone sync "$TMP/files" "$into" --ignore-times --log-level NOTICE
+  else
+    rclone sync "$TMP/files" "live:$SITES_BUCKET/$site" --ignore-times --log-level NOTICE
+    rclone check "$TMP/files" "live:$SITES_BUCKET/$site" --download --log-level NOTICE
+  fi
+  part="$site at $version"
   ;;
 umami)
   PGPASSWORD=${BACKUP_UMAMI_DB_PASSWORD:-$(env_value "$UMAMI/.env" UMAMI_DB_PASSWORD)}
@@ -140,6 +179,6 @@ caddy)
   fetch caddy "$TMP"
   into_folder caddy data /src/caddy
   ;;
-*) sed -n '2,23p' "$0"; exit 2 ;;
+*) sed -n '2,25p' "$0"; exit 2 ;;
 esac
 say "RESTORED: $part"
