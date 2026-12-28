@@ -37,6 +37,7 @@ cleanup() {
   rm -rf "$T"
 }
 trap cleanup EXIT
+trap 'exit 1' INT TERM
 fail() { echo "SMOKE FAILED: $*" >&2; (cd "$EDGE" && cat releases/*/caddy.log | tail -5; docker compose ps -a && docker compose logs --tail 15) >&2 || true; exit 1; }
 ok() { echo "ok: $*"; }
 refused() { # <what must be said> <command to deploy.sh>

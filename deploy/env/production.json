@@ -61,6 +61,14 @@
     },
     { "from": ["webrun.${main}"], "to": "https://${main}/projects/" }
   ],
+  "zones": [
+    { "name": "${mesh}", "dns": "gandi", "ttl": 3600 },
+    { "name": "${cellb}", "dns": "gandi", "ttl": 3600 },
+    { "name": "${httpeers}", "dns": "gandi", "ttl": 3600 },
+    { "name": "${httpeersOrg}", "dns": "gandi", "ttl": 3600 },
+    { "name": "${main}", "dns": "cloudflare", "ttl": 1 },
+    { "name": "${mainOrg}", "dns": "gandi", "ttl": 3600 }
+  ],
   "storage": { "bucket": "sites" },
   "paths": { "edge": "/opt/httpeers", "llm": "/opt/httpeers-llm" }
 }

@@ -29,6 +29,8 @@ jobs:
           node-version: "24"
       - name: Tests
         run: node --test deploy/env/*.test.mjs
+      - name: DNSControl moves our names and leaves the others
+        run: shellcheck deploy/env/*.sh && deploy/env/dns.smoke-test.sh
       - name: Caddy reads both Caddyfiles
         run: |
           set -euo pipefail

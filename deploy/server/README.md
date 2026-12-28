@@ -1,12 +1,14 @@
 # The server: set up by one script, deployed by commit
 
-Two scripts, and nothing else is needed on the machine:
+Three scripts, and nothing else is needed on the machine:
 
 - `bootstrap.sh`, run by a person as root, prepares a server: Docker, the firewall, the deploy user,
   the folders, the volumes, CI's restricted keys, the settings. Again at any time: it adds what is
   missing and changes nothing that exists.
 - `deploy.sh` is the only thing CI's key can run. It puts one commit into service, checks it, and
   goes back to what ran before when the check fails.
+- `restore.sh` brings a whole deployment back from its backup onto a prepared server, under the same
+  names or others.
 
 | Command | What it puts in place | From which image (`ghcr.io/statewalker/…:sha-<commit>`) |
 |---|---|---|
@@ -36,9 +38,8 @@ Debian or Ubuntu, with this repository and Node.js on your own machine.
      --edge-key edge_deploy.pub --llm-key llm_deploy.pub && rm -r my-environment'
    ```
 3. The relay's identity. For a new, separate deployment add `--new-relay-key` in step 2, and back
-   the key up. **Moving a deployment**, stop here: its key must be restored before the first deploy,
-   because every client pins it, and the script that does this is not written yet
-   (statewalker/statewalker-root#1120). Do not make a new key instead.
+   the key up. **Moving or rebuilding a deployment**, go to "Bring a deployment back" instead: its key
+   must be restored before the first deploy, because every client pins it.
 4. Give the keys and the address to GitHub (`EDGE_DEPLOY_SSH_KEY`, `LLM_DEPLOY_SSH_KEY`,
    `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_KNOWN_HOSTS`, `EDGE_DEPLOY_FORCED=true`), then run the
    workflows by hand: `stacks` with `edge`, then `umami`, then `llm-appliance`, and `backup` last,
@@ -47,6 +48,35 @@ Debian or Ubuntu, with this repository and Node.js on your own machine.
 
 `bootstrap.sh` opens 22, 80, 443 and 3478 in `ufw`. A firewall at the provider is yours to open.
 It does not touch DNS.
+
+## Bring a deployment back
+
+On a new server prepared by steps 1 and 2 above, without `--new-relay-key`. The old relay and hub must
+be stopped: two with one identity must not both be online.
+
+1. Write `old-backup.env`: `RESTIC_REPOSITORY`, `RESTIC_PASSWORD`, `AWS_ACCESS_KEY_ID`,
+   `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` and `BACKUP_HOST` of the **old** server's backup, from
+   the password manager. The new server's own backup, in its `backup/.env`, has another repository.
+2. The passwords in the new settings may be new ones, except `LITELLM_SALT_KEY`: without the old
+   value, the provider keys LiteLLM stored cannot be opened.
+3. Copy it and `deploy/backup` beside the scripts, and run one command with a commit of `main` whose
+   `stacks` workflow has published its image:
+   ```sh
+   scp old-backup.env root@<host>:setup/ && scp -r deploy/backup root@<host>:setup/
+   ssh root@<host> 'cd setup && server/restore.sh --from old-backup.env --commit <sha> \
+     --path <paths.edge> --llm-path <paths.llm> --llm-commit <sha of a published hub image> \
+     --rename old.example=new.example; rm old-backup.env'
+   ```
+   `--rename`, once per domain, only when the names change; the longest match wins. Without
+   `--llm-commit` the LLM appliance is left out, and so is this server's own backup, which joins its
+   network.
+4. Then the DNS, and the sites' publishing keys (statewalker-root's `tools/site-keys.mjs`).
+
+It restores the identities, starts the stacks, then restores the sites, the statistics and the LLM
+appliance's database. **It changes nothing on a server that already holds data**, unless `--force`
+is given. A renamed site keeps the old addresses inside its pages until it is published again.
+`restore-drill.sh` plays the whole of it: a server is lost and comes back under other names, in about
+a minute, with the relay, sites server, Umami and RustFS that run in production.
 
 ## What happens in a deploy
 

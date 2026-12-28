@@ -1,0 +1,31 @@
+name: dns
+
+# What `deploy/env/dns.sh push` would change in the live DNS, started by hand. A preview only: no
+# step here changes a record, a person does it from their own machine (deploy/env/README.md).
+
+on:
+  workflow_dispatch:
+
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Preview
+        env:
+          GANDI_DNS_TOKEN: ${{ secrets.GANDI_DNS_TOKEN }}
+          CLOUDFLARE_DNS_TOKEN: ${{ secrets.CLOUDFLARE_DNS_TOKEN }}
+          ADDRESS: ${{ vars.SITES_SERVER_ADDRESS }}
+        run: |
+          if [ -z "$GANDI_DNS_TOKEN" ] || [ -z "$CLOUDFLARE_DNS_TOKEN" ] || [ -z "$ADDRESS" ]; then
+            echo "::error::set GANDI_DNS_TOKEN, CLOUDFLARE_DNS_TOKEN and SITES_SERVER_ADDRESS: deploy/env/README.md"
+            exit 1
+          fi
+          deploy/env/dns.sh preview deploy/env/production.json "$ADDRESS"

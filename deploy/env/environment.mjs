@@ -6,9 +6,14 @@
  * is changing those lines. Secrets are never in the file: `SECRETS` says which are needed.
  */
 
+import { isIPv4 } from "node:net";
+
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 /** The DNS tokens docker-compose.yml hands to Caddy. */
 const TOKENS = ["GANDI_BEARER_TOKEN", "GANDI_CELLB_BEARER_TOKEN"];
+
+/** Where a zone's records can be changed from here: a name in DNS_CREDENTIALS. */
+const DNS_SERVICES = ["gandi", "cloudflare"];
 
 /** The secrets of each stack: `required` must have a value, `optional` are written when given. */
 export const SECRETS = {
@@ -62,7 +67,15 @@ export function readEnvironment(text) {
     }
     return value;
   };
-  const env = { sessions: [], wildcards: [], sites: [], redirects: [], ...fill(raw), domains };
+  const env = {
+    sessions: [],
+    wildcards: [],
+    sites: [],
+    redirects: [],
+    zones: [],
+    ...fill(raw),
+    domains,
+  };
 
   const host = (name, where) => {
     if (typeof name !== "string" || !HOST.test(name)) {
@@ -107,6 +120,17 @@ export function readEnvironment(text) {
   if (!/^[^\s@]+@[^\s@]+$/.test(env.acmeEmail ?? "")) problems.push("acmeEmail: not an address");
   if (!/^[a-z0-9][a-z0-9.-]+$/.test(env.storage?.bucket ?? "")) problems.push("storage.bucket");
 
+  for (const z of env.zones) {
+    host(z.name, "zones");
+    if (!DNS_SERVICES.includes(z.dns)) {
+      problems.push(`zones ${z.name}: "dns" is one of ${DNS_SERVICES.join(", ")}`);
+    }
+    if (!Number.isInteger(z.ttl) || z.ttl < 1) problems.push(`zones ${z.name}: "ttl" in seconds`);
+  }
+  for (const name of dnsNames(env)) {
+    if (name && !zoneOf(env, name)) problems.push(`${name}: in none of the "zones"`);
+  }
+
   const seen = new Set();
   for (const name of blockNames(env)) {
     if (seen.has(name)) problems.push(`${name} is used twice`);
@@ -137,10 +161,55 @@ function blockNames(env) {
 const within = (name, zone) => name === zone || name.endsWith(`.${zone}`);
 const wildcardOf = (env, name) => env.wildcards.find((w) => within(name, w.zone));
 
+/** The zone that holds a name: the longest, when one is inside another. */
+const zoneOf = (env, name) =>
+  env.zones.filter((z) => within(name, z.name)).sort((a, b) => b.name.length - a.name.length)[0];
+
 /** The names that must resolve to the server, as Caddy, the relay and STUN need them. */
 export function dnsNames(env) {
-  return [...new Set([...blockNames(env), env.services.stun, env.services.chat])].sort();
+  return [...new Set([...blockNames(env), env.services?.stun, env.services?.chat])].sort();
 }
+
+/**
+ * DNSControl's dnsconfig.js: an A record to the server for each of our names, and nothing else.
+ * NO_PURGE leaves every other record of a zone alone (mail, verifications, names that lead
+ * elsewhere), and the 0 leaves the zone's name servers alone.
+ */
+export function dnsConfig(env, address) {
+  if (!isIPv4(address ?? "")) throw new Error(`not an IPv4 address: ${address}`);
+  const used = env.zones.filter((z) => dnsNames(env).some((n) => zoneOf(env, n) === z));
+  const js = JSON.stringify;
+  const out = [
+    `// GENERATED from deploy/env/${env.name}.json by deploy/env/env.mjs.`,
+    'var REG_NONE = NewRegistrar("none");',
+    ...[...new Set(used.map((z) => z.dns))].map(
+      (dns) => `var ${dns.toUpperCase()} = NewDnsProvider(${js(dns)});`,
+    ),
+  ];
+  for (const zone of used) {
+    out.push(
+      "",
+      `D(${js(zone.name)}, REG_NONE, DnsProvider(${zone.dns.toUpperCase()}, 0), NO_PURGE,`,
+      // Behind Cloudflare's proxy, the HTTP-01 challenge would not reach Caddy.
+      ...(zone.dns === "cloudflare" ? ["  CF_PROXY_DEFAULT_OFF,"] : []),
+      `  DefaultTTL(${zone.ttl}),`,
+      dnsNames(env)
+        .filter((name) => zoneOf(env, name) === zone)
+        .map((name) => name.slice(0, -zone.name.length - 1) || "@")
+        .map((label) => `  A(${js(label)}, ${js(address)})`)
+        .join(",\n"),
+      ");",
+    );
+  }
+  return `${out.join("\n")}\n`;
+}
+
+/** DNSControl's creds.json: it reads the tokens from its environment. */
+export const DNS_CREDENTIALS = {
+  none: { TYPE: "NONE" },
+  gandi: { TYPE: "GANDI_V5", token: "$GANDI_DNS_TOKEN" },
+  cloudflare: { TYPE: "CLOUDFLAREAPI", apitoken: "$CLOUDFLARE_DNS_TOKEN" },
+};
 
 const block = (names, lines) =>
   `${[].concat(names).join(", ")} {\n${lines.map((l) => (l ? `\t${l}` : "")).join("\n")}\n}\n`;

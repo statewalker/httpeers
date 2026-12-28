@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   caddyfile,
+  dnsConfig,
   dnsNames,
   envLine,
   githubVariables,
@@ -159,4 +160,27 @@ test("a commit carries a Caddyfile per environment, and each server names its ow
     const { edge } = stackSettings(env, secrets).files;
     assert.match(edge, new RegExp(`^ENVIRONMENT=${env.name}$`, "m"));
   }
+});
+
+test("the DNS configuration holds our names only, each in its zone, and purges nothing", () => {
+  const js = dnsConfig(example, "192.0.2.1");
+  const zones = js.split(/^D\(/m).slice(1);
+  assert.equal(zones.length, example.zones.length);
+  for (const zone of zones) assert.match(zone, /NO_PURGE/);
+  assert.equal(js.match(/^ {2}A\(/gm).length, dnsNames(example).length);
+  assert.doesNotMatch(js, /MX|TXT|CNAME|(?<!NO_)PURGE/);
+  const cloudflare = zones.filter((z) => z.includes("CLOUDFLARE"));
+  assert.ok(cloudflare.length > 0);
+  for (const zone of cloudflare) assert.match(zone, /CF_PROXY_DEFAULT_OFF/);
+  for (const bad of [undefined, "", "2001:db8::1", '1.2.3.4"', "example.net"]) {
+    assert.throws(() => dnsConfig(example, bad), /not an IPv4 address/);
+  }
+});
+
+test("a name in no zone, or a DNS service we cannot change, is refused", () => {
+  assert.throws(() => readEnvironment(changed((r) => r.zones.pop())), /in none of the "zones"/);
+  assert.throws(
+    () => readEnvironment(changed((r) => (r.zones[0].dns = "elsewhere"))),
+    /"dns" is one of gandi, cloudflare/,
+  );
 });

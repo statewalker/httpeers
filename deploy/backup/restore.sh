@@ -7,6 +7,9 @@
 #   restore relay | caddy | llm-hub  into that volume or folder, which must be empty
 #
 #   --snapshot <id>   another snapshot than the newest (see `backup list`)
+#   --rename <a=b>    sites only, repeatable: the folder of a site named a, or under a, takes the name
+#                     b instead (example.org=example.net); the longest a wins. Pages keep the
+#                     addresses written inside them until the site is published again
 #   --force           write where something already is
 #
 # NOTHING IS OVERWRITTEN WITHOUT --force: a storage that holds sites, a database that holds
@@ -19,10 +22,15 @@ set -o pipefail
 STAGE=$WORK/stage
 umask 077
 
-SNAPSHOT=latest FORCE="" ARGS=""
+SNAPSHOT=latest FORCE="" ARGS="" RENAMES=""
 while [ $# -gt 0 ]; do
   case "$1" in
   --snapshot) SNAPSHOT=${2:?--snapshot needs an id}; shift 2 ;;
+  --rename)
+    printf '%s' "${2:-}" | grep -Eq '^[a-z0-9.-]+=[a-z0-9.-]+$' || { err "--rename needs old.name=new.name"; exit 2; }
+    RENAMES="$RENAMES $2"
+    shift 2
+    ;;
   --force) FORCE=1; shift ;;
   -*) err "unknown option $1"; exit 2 ;;
   *) ARGS="$ARGS $1"; shift ;;
@@ -41,6 +49,24 @@ fetch() { # <part> <dir>
     restic restore --quiet --target "$2" "$SNAPSHOT:$STAGE/$1" || return 1
   fi
   part_is_whole "$1" "$2"
+}
+
+rename_sites() { # <folder with one folder per site>
+  for from in "$1"/*/; do
+    from=$(basename "$from")
+    best="" to=""
+    for pair in $RENAMES; do
+      old=${pair%%=*}
+      case "$from" in
+      "$old") [ ${#old} -le ${#best} ] || { best=$old; to=${pair#*=}; } ;;
+      *".$old") [ ${#old} -le ${#best} ] || { best=$old; to=${from%"$old"}${pair#*=}; } ;;
+      esac
+    done
+    if [ -z "$to" ] || [ "$to" = "$from" ]; then continue; fi
+    [ ! -e "$1/$to" ] || { err "$from would take the name of another site, $to"; return 1; }
+    mv "$1/$from" "$1/$to"
+    say "site $from is now $to"
+  done
 }
 
 refuse() { err "REFUSED: $1. Use --force to replace it."; exit 1; }
@@ -83,6 +109,7 @@ sites)
     refuse "the bucket $SITES_BUCKET already holds sites"
   fi
   fetch sites "$TMP"
+  rename_sites "$TMP/bucket"
   rclone mkdir "live:$SITES_BUCKET"
   # Every file is written and read back: an object uploaded in pieces has no MD5, so comparing
   # hashes would pass over one that differs and has the same size.
@@ -113,6 +140,6 @@ caddy)
   fetch caddy "$TMP"
   into_folder caddy data /src/caddy
   ;;
-*) sed -n '2,20p' "$0"; exit 2 ;;
+*) sed -n '2,23p' "$0"; exit 2 ;;
 esac
 say "RESTORED: $part"
