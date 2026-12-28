@@ -1,0 +1,108 @@
+# The automatic backup: once a day, encrypted, to an S3 bucket outside this server.
+#
+# A STACK OF ITS OWN (compose project `httpeers-backup`), so that it is installed, upgraded and
+# removed without touching what it backs up. It joins the other stacks' networks to reach their
+# storage and databases, and mounts their folders and volumes READ-ONLY.
+#
+# NOTHING HERE NAMES A DOMAIN, A PROVIDER OR A SERVER: the destination, the paths and the names of
+# networks and volumes come from .env (.env.example has them all, with their defaults).
+
+name: ${BACKUP_PROJECT:-httpeers-backup}
+
+networks:
+  edge:
+    external: true
+    name: ${BACKUP_EDGE_NETWORK:-httpeers_edge}
+  umami:
+    external: true
+    name: ${BACKUP_UMAMI_NETWORK:-httpeers-stats_db}
+  llm:
+    external: true
+    name: ${BACKUP_LLM_NETWORK:-httpeers-llm_appliance}
+
+volumes:
+  # restic's cache, the unencrypted copy of the sites (public files) and the time of the last
+  # success. Losing it costs one longer run and nothing else.
+  work:
+  relay_key:
+    external: true
+    name: ${BACKUP_RELAY_VOLUME:-httpeers_relay_key}
+  caddy_data:
+    external: true
+    name: ${BACKUP_CADDY_VOLUME:-httpeers_caddy_data}
+
+x-common: &common
+  image: ${BACKUP_IMAGE:-ghcr.io/statewalker/httpeers-backup:latest}
+  init: true
+  env_file:
+    - ${BACKUP_ENV_FILE:-.env}
+  networks: [edge, umami, llm]
+  # restic holds the repository's index in memory. A ceiling, so it cannot take what the relay and
+  # the sites need.
+  mem_limit: 512m
+
+services:
+  backup:
+    <<: *common
+    # Fixed, so that restic recognises a lock its own killed run left behind.
+    hostname: backup
+    restart: unless-stopped
+    environment:
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:?set RESTIC_REPOSITORY in .env}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:?set RESTIC_PASSWORD in .env}
+    volumes:
+      - work:/work
+      - relay_key:/src/relay:ro
+      - caddy_data:/src/caddy:ro
+      # `create_host_path: false`: a wrong path stops the start, where the short form would create
+      # an empty folder and back that up.
+      - &edge {
+          type: bind,
+          source: "${BACKUP_EDGE_DIR:?set BACKUP_EDGE_DIR in .env}",
+          target: /src/edge,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
+      - &umami {
+          type: bind,
+          source: "${BACKUP_UMAMI_DIR:?set BACKUP_UMAMI_DIR in .env}",
+          target: /src/umami,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
+      - {
+          type: bind,
+          source: "${BACKUP_LLM_DIR:?set BACKUP_LLM_DIR in .env}",
+          target: /src/llm,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
+    healthcheck:
+      test: ["CMD", "backup", "healthy"]
+      interval: 5m
+      timeout: 10s
+      retries: 1
+      start_period: 1h
+
+  # Never started by `up`: `docker compose run --rm restore <part>`. The only service that can
+  # write into the volumes and folders. Fetched files land in ./restored beside this file.
+  restore:
+    <<: *common
+    profiles: [restore]
+    entrypoint: ["restore"]
+    environment:
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:?set RESTIC_REPOSITORY in .env}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:?set RESTIC_PASSWORD in .env}
+    volumes:
+      - work:/work
+      - relay_key:/src/relay
+      - caddy_data:/src/caddy
+      - *edge
+      - *umami
+      - {
+          type: bind,
+          source: "${BACKUP_LLM_DIR}",
+          target: /src/llm,
+          bind: { create_host_path: false },
+        }
+      - ${BACKUP_RESTORE_DIR:-./restored}:/restored

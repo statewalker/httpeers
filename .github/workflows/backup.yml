@@ -1,0 +1,70 @@
+name: backup
+
+# The backup image (deploy/backup): restic, rclone and PostgreSQL's client tools with our two
+# scripts. Every change goes through a whole backup and restore first (smoke-test.sh), and only an
+# image that passed is published.
+#
+# Never deployed from here: the server's copy is updated by hand (deploy/backup/README.md).
+
+on:
+  pull_request:
+    paths:
+      - "deploy/backup/**"
+      - ".github/workflows/backup.yml"
+  push:
+    branches: [main]
+    paths:
+      - "deploy/backup/**"
+      - ".github/workflows/backup.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Scripts
+        run: shellcheck -s dash -e SC3040 -x -P deploy/backup deploy/backup/backup.sh deploy/backup/restore.sh && shellcheck deploy/backup/smoke-test.sh
+      - name: Back up, wipe, restore, compare
+        run: deploy/backup/smoke-test.sh
+
+  publish:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/httpeers-backup
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=latest
+            type=sha,format=long
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: deploy/backup
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

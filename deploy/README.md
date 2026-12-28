@@ -26,6 +26,11 @@ network behind Caddy; a STUN server publishes its own port. Caddy terminates TLS
 compose project `httpeers-stats`, its `umami` service on `httpeers_edge` so Caddy routes
 `stats.statewalker.com` to it. It is deployed by hand; see `umami/README.md`.
 
+**The automatic backups are a stack of their own** as well: `deploy/backup/`, compose project
+`httpeers-backup`. Once a day it copies the sites, the databases, the keys and the settings of every
+stack, encrypted, to a bucket at another provider. It is installed by hand; see `backup/README.md`,
+which has the restore too.
+
 **A second, separate stack runs on the same host**: the LLM appliance (hub, LiteLLM, Postgres,
 Traefik) in `/opt/httpeers-llm`, compose project `httpeers-llm`, on its own network and with no
 public port. Caddy does not route to it. It is deployed by `.github/workflows/llm-appliance.yml`.
@@ -44,6 +49,7 @@ image cannot solve the DNS-01 challenge below).
 | `ingress/Dockerfile` | Caddy with the Gandi DNS module (`ghcr.io/statewalker/httpeers-ingress`) |
 | `.env.example` | `ACME_EMAIL`, `GANDI_BEARER_TOKEN`, `RELAY_ANNOUNCE_ADDRS`, `RELAY_KEY`, `S3_*`, `SITES_CACHE_TTL_MS` |
 | `llm-appliance/` | the separate LLM appliance stack |
+| `backup/` | the daily encrypted backup of every stack, and the restore |
 | `umami/` | the visitor statistics stack (Umami, PostgreSQL, daily dumps) at `stats.statewalker.com` |
 
 Images are built by `.github/workflows/relay.yml`, `sites.yml` and `ingress.yml` on a push to

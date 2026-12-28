@@ -842,7 +842,8 @@ set (`/opt/httpeers-llm/data` on the server):
   — members, invitations, the rule set, and revocations.
 - `./data/postgres/` — LiteLLM's Postgres data (keys, spend, added models).
 
-Back all of `./data/` up together; `hub.key` and Postgres's data are
+On the server, `deploy/backup` copies all of it off the machine every day: the hub's folder, and a
+dump of the database (`../backup/README.md`). Elsewhere, back all of `./data/` up together; `hub.key` and Postgres's data are
 independent, but a mismatched restore (an old hub key with a Postgres
 snapshot that has newer key/model data tied to a different `HUB_PEER_ID`
 under `STORE_MODEL_IN_DB`) is at worst a cosmetic mismatch, not data loss —
