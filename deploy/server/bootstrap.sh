@@ -63,11 +63,19 @@ if docker compose version >/dev/null 2>&1; then say "docker: present"; else
 fi
 docker info >/dev/null 2>&1 || systemctl enable --now docker
 
+# What the LLM appliance's deploy script runs on the host.
+for tool in curl python3; do
+  command -v "$tool" >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -yq "$tool" >/dev/null
+done
+
 if [ -n "$FIREWALL" ]; then
   command -v ufw >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -yq ufw >/dev/null
-  # The SSH port in use first, so that enabling the firewall cannot lock this session out.
-  port=$(printf '%s' "${SSH_CONNECTION:-}" | awk '{print $4}')
-  for rule in "${port:-22}/tcp" 22/tcp 80/tcp 443/tcp 3478/udp 3478/tcp; do ufw allow "$rule" >/dev/null; done
+  # Every port the SSH server listens on, so that enabling the firewall locks nobody out. Asked of
+  # the server and of this session: sudo hides SSH_CONNECTION.
+  ports=$({ sshd -T 2>/dev/null || /usr/sbin/sshd -T 2>/dev/null; } | awk '$1 == "port" { print $2 "/tcp" }')
+  session=$(printf '%s' "${SSH_CONNECTION:-}" | awk 'NF { print $4 "/tcp" }')
+  # shellcheck disable=SC2086
+  for rule in $ports $session 22/tcp 80/tcp 443/tcp 3478/udp 3478/tcp; do ufw allow "$rule" >/dev/null; done
   ufw --force enable >/dev/null
   say "firewall: open for ssh, 80, 443, 3478"
 fi

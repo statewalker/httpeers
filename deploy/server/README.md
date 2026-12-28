@@ -35,9 +35,10 @@ Debian or Ubuntu, with this repository and Node.js on your own machine.
      --llm-path <paths.llm> --settings my-environment \
      --edge-key edge_deploy.pub --llm-key llm_deploy.pub && rm -r my-environment'
    ```
-3. The relay's identity. **Moving a deployment: restore it** (`../backup/README.md`, `restore
-   relay`), because every client pins it. For a new, separate deployment add `--new-relay-key`, and
-   back the key up.
+3. The relay's identity. For a new, separate deployment add `--new-relay-key` in step 2, and back
+   the key up. **Moving a deployment**, stop here: its key must be restored before the first deploy,
+   because every client pins it, and the script that does this is not written yet
+   (statewalker/statewalker-root#1120). Do not make a new key instead.
 4. Give the keys and the address to GitHub (`EDGE_DEPLOY_SSH_KEY`, `LLM_DEPLOY_SSH_KEY`,
    `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_KNOWN_HOSTS`, `EDGE_DEPLOY_FORCED=true`), then run the
    workflows by hand: `stacks` with `edge`, then `umami`, then `llm-appliance`, and `backup` last,
@@ -59,7 +60,9 @@ GitHub Actions
 
 - **Files are checked before they replace anything.** Compose reads the new file with this server's
   `.env`, and Caddy the new Caddyfile. When one refuses, the running one is not touched.
-- **`deploy edge` restarts only what changed.** Caddy reloads a new Caddyfile without a restart. A
+- **`deploy edge` restarts only what changed.** Caddy reloads a new Caddyfile without a restart, and
+  a newer ingress image is never pulled by it (`docker compose pull caddy`, by a person). A service
+  that the commit removes is stopped, and so is one that a failed commit added. A
   commit that changes the `caddy` or `rustfs` service does restart it, so a merge never deploys the
   stacks: a person runs the `stacks` workflow.
 - **`ENVIRONMENT` in the edge `.env`** names the environment whose Caddyfile is taken. Without it,

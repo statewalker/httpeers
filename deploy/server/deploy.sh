@@ -192,7 +192,9 @@ check_files() { # <stack> <sha>
   caddy=$(compose --project-directory "$ROOT" -f "releases/$2/edge/docker-compose.yml" config |
     awk '/^  [^ ]/ { service = $1 } service == "caddy:" && $1 == "image:" { print $2; exit }')
   [ -n "$caddy" ] || { say "the new compose file has no caddy service"; return 1; }
-  docker pull -q "$caddy" >/dev/null 2>&1 || true
+  # Only when it is absent: pulling `:latest` would move the tag, and `up` would then restart TLS
+  # on an image this commit does not name and the way back cannot undo.
+  docker image inspect "$caddy" >/dev/null 2>&1 || docker pull -q "$caddy" >/dev/null 2>&1 || true
   docker run --rm --env-file .env -v "$ROOT/releases/$2/edge/Caddyfile:/etc/caddy/Caddyfile:ro" "$caddy" \
     caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >"releases/$2/caddy.log" 2>&1 || {
     # Not printed: it could hold a value of .env, and Actions logs are public.
@@ -215,18 +217,23 @@ reload_caddy() {
 start_stack() { # <stack>
   case "$1" in
   edge)
-    in_stack edge up -d >/dev/null 2>&1 || { say "compose up failed"; return 1; }
+    in_stack edge up -d --remove-orphans >/dev/null 2>&1 || { say "compose up failed"; return 1; }
     reload_caddy && verify relay && verify sites && running edge
     ;;
   umami)
-    in_stack umami up -d --wait --wait-timeout 240 >/dev/null 2>&1 || {
+    in_stack umami up -d --remove-orphans --wait --wait-timeout 240 >/dev/null 2>&1 || {
       say "umami is not healthy after 4 minutes"
       return 1
     }
+    # A mounted script: compose does not see that it changed, and the running shell has read it.
+    if [ -f previous/umami/backup.sh ] &&
+      { [ -n "${GOING_BACK:-}" ] || ! cmp -s umami/backup.sh previous/umami/backup.sh; }; then
+      in_stack umami restart umami-backup >/dev/null 2>&1 || { say "umami-backup did not restart"; return 1; }
+    fi
     ;;
   backup)
     # Its health is that of the last backup, so not waited for: only that it runs and stays up.
-    in_stack backup up -d >/dev/null 2>&1 || { say "compose up failed"; return 1; }
+    in_stack backup up -d --remove-orphans >/dev/null 2>&1 || { say "compose up failed"; return 1; }
     sleep 5
     running backup
     ;;
@@ -259,6 +266,7 @@ deploy_stack() { # <stack> <sha>
   printf '%s deploy %s %s FAILED\n' "$(date -u +%FT%TZ)" "$1" "$2" >>deploy.log
   if [ -z "$(ls -A "previous/$1")" ]; then die "$1 $2 did not verify, and there is no previous one"; fi
   say "going back to the previous files of $1"
+  GOING_BACK=1
   if put_files "$1" "previous/$1" && start_stack "$1"; then say "rolled back"; else say "ROLLBACK ALSO FAILED -- $1 needs a human"; fi
   die "$1 $2 did not verify"
 }
