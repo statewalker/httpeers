@@ -401,6 +401,23 @@ await pc.setLocalDescription(await pc.createOffer());
 Or at <https://webrtc.github.io/samples/src/content/peerconnection/trickle-ice/>, with
 `stun:stun.httpeers.net:3478` as the only server: a `srflx` row is a working server.
 
+### Moving the sites to another S3 service, or to a newer RustFS
+
+The release candidate's data folder is not promised to open in a stable RustFS, so the objects are
+copied and the volume is not reused. The copy is tested from `1.0.0-rc.5` to `1.0.7`
+(`deploy/backup/smoke-test.sh`).
+
+1. Start the new storage. A newer RustFS: a second container on the `httpeers_edge` network, named
+   `rustfs-next`, with a new volume and the same root key.
+2. Copy and compare: `restore copy-sites`, with `BACKUP_COPY_ENDPOINT=http://rustfs-next:9000`
+   (`deploy/backup/README.md`).
+3. Make the sites' keys again on the new storage: they are its own users and are not copied.
+4. Copy once more with `--force`, to take what was published in between, and switch. For a newer
+   RustFS: its image and volume in the compose file. For another service: `storage.endpoint` and
+   `storage.region` in the environment file (`deploy/env/README.md`), and its key in the edge
+   `.env`; the `rustfs` service then runs unused.
+5. Keep the old volume until the new storage has served for a while: going back is the same switch.
+
 ## What will surprise you
 
 > **PATs expire, and certificate renewal will fail silently when it does.** Caddy renews at

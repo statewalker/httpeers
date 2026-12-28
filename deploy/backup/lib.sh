@@ -36,15 +36,17 @@ need() { # <what it is> <value>
   [ -n "$2" ] || { err "missing: $1"; return 1; }
 }
 
-# rclone's remote `live:`, the storage the sites are served from. Its address is
-# BACKUP_SITES_ENDPOINT; its key is the edge stack's own unless given.
+# rclone's remote `live:`, the storage the sites are served from: the edge stack's own address, key
+# and bucket, unless BACKUP_SITES_* name others.
 live_remote() {
+  live_endpoint=${BACKUP_SITES_ENDPOINT:-$(env_value "$EDGE/.env" S3_ENDPOINT)}
+  live_region=${BACKUP_SITES_REGION:-$(env_value "$EDGE/.env" S3_REGION)}
   SITES_BUCKET=${BACKUP_SITES_BUCKET:-$(env_value "$EDGE/.env" S3_BUCKET)}
   SITES_BUCKET=${SITES_BUCKET:-sites}
   export RCLONE_CONFIG_LIVE_TYPE=s3
   export RCLONE_CONFIG_LIVE_PROVIDER="${BACKUP_SITES_PROVIDER:-Other}"
-  export RCLONE_CONFIG_LIVE_ENDPOINT="${BACKUP_SITES_ENDPOINT:-http://rustfs:9000}"
-  export RCLONE_CONFIG_LIVE_REGION="${BACKUP_SITES_REGION:-us-east-1}"
+  export RCLONE_CONFIG_LIVE_ENDPOINT="${live_endpoint:-http://rustfs:9000}"
+  export RCLONE_CONFIG_LIVE_REGION="${live_region:-us-east-1}"
   export RCLONE_CONFIG_LIVE_FORCE_PATH_STYLE=true
   RCLONE_CONFIG_LIVE_ACCESS_KEY_ID=${BACKUP_SITES_ACCESS_KEY_ID:-$(env_value "$EDGE/.env" S3_ACCESS_KEY_ID)}
   RCLONE_CONFIG_LIVE_SECRET_ACCESS_KEY=${BACKUP_SITES_SECRET_ACCESS_KEY:-$(env_value "$EDGE/.env" S3_SECRET_ACCESS_KEY)}

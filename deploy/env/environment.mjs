@@ -84,7 +84,11 @@ export function readEnvironment(text) {
     }
   };
   for (const [key, name] of Object.entries(domains)) host(name, `domains.${key}`);
-  for (const key of ["relay", "storage", "stun", "stats", "chat"]) {
+  // Our own storage has a host here; another service has an address of its own.
+  const own = env.storage?.endpoint ? [] : ["storage"];
+  if (own.length === 0 && env.services?.storage)
+    problems.push("services.storage: not with storage.endpoint, which is another service");
+  for (const key of ["relay", ...own, "stun", "stats", "chat"]) {
     host(env.services?.[key], `services.${key}`);
   }
   for (const s of env.sessions) {
@@ -120,6 +124,9 @@ export function readEnvironment(text) {
   }
   if (!/^[^\s@]+@[^\s@]+$/.test(env.acmeEmail ?? "")) problems.push("acmeEmail: not an address");
   if (!/^[a-z0-9][a-z0-9.-]+$/.test(env.storage?.bucket ?? "")) problems.push("storage.bucket");
+  if (!/^(https?:\/\/[\w.-]+(:\d+)?)?$/.test(env.storage?.endpoint ?? ""))
+    problems.push("storage.endpoint: not https://<host>");
+  if (!/^[\w-]*$/.test(env.storage?.region ?? "")) problems.push("storage.region");
 
   for (const url of env.repositories) {
     if (!/^https:\/\/[\w.-]+(\/[\w.-]+)+$/.test(url))
@@ -154,7 +161,7 @@ export function readEnvironment(text) {
 function blockNames(env) {
   return [
     env.services?.relay,
-    env.services?.storage,
+    ...(env.storage?.endpoint ? [] : [env.services?.storage]),
     env.services?.stats,
     ...env.sessions.map((s) => `*.${s.zone}`),
     ...env.sites,
@@ -262,7 +269,9 @@ export function caddyfile(env) {
       "\treverse_proxy relay:9090",
       "}",
     ]),
-    block(env.services.storage, [...tls(env.services.storage), "reverse_proxy rustfs:9000"]),
+    ...(env.storage.endpoint
+      ? []
+      : [block(env.services.storage, [...tls(env.services.storage), "reverse_proxy rustfs:9000"])]),
     block(env.services.stats, [...tls(env.services.stats), "reverse_proxy umami:3000"]),
   );
   for (const s of env.sessions) {
@@ -321,6 +330,8 @@ export function stackSettings(env, secrets) {
       ACME_EMAIL: env.acmeEmail,
       RELAY_ANNOUNCE_ADDRS: `/dns4/${env.services.relay}/tcp/443/tls/ws`,
       S3_BUCKET: env.storage.bucket,
+      ...(env.storage.endpoint ? { S3_ENDPOINT: env.storage.endpoint } : {}),
+      ...(env.storage.region ? { S3_REGION: env.storage.region } : {}),
       // The compose file refuses to start without both.
       ...Object.fromEntries(TOKENS.filter((t) => !used.includes(t)).map((t) => [t, "unused"])),
     },
@@ -368,8 +379,9 @@ export function githubVariables(env, base) {
     ([key, name]) => env.domains[key] && env.domains[key] !== name,
   );
   return {
-    SITES_S3_ENDPOINT: `https://${env.services.storage}`,
+    SITES_S3_ENDPOINT: env.storage.endpoint ?? `https://${env.services.storage}`,
     SITES_S3_BUCKET: env.storage.bucket,
+    ...(env.storage.region ? { SITES_S3_REGION: env.storage.region } : {}),
     ...(renamed.length > 0
       ? {
           SITES_DOMAINS: JSON.stringify(

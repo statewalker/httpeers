@@ -73,6 +73,27 @@ test("GitHub variables send the sites to the environment, under its names", () =
   assert.equal(JSON.parse(vars.SITES_DOMAINS)["httpeers.net"], "mesh.example.net");
 });
 
+test("the sites can be in another S3 service, by the file alone", () => {
+  const elsewhere = changed((raw) => {
+    raw.storage = { bucket: "pages", endpoint: "https://s3.eu.example.org", region: "eu-1" };
+    delete raw.services.storage;
+  });
+  const env = readEnvironment(elsewhere);
+  assert.match(
+    stackSettings(env, secrets).files.edge,
+    /^S3_ENDPOINT=https:\/\/s3\.eu\.example\.org\nS3_REGION=eu-1$/m,
+  );
+  assert.ok(!caddyfile(env).includes("rustfs"));
+  assert.ok(!dnsNames(env).includes("s3.httpeers.net"));
+  const vars = githubVariables(env, production);
+  assert.equal(vars.SITES_S3_ENDPOINT, "https://s3.eu.example.org");
+  assert.equal(vars.SITES_S3_REGION, "eu-1");
+  // The compose file hands both to the sites server.
+  const compose = text("../docker-compose.yml");
+  assert.match(compose, /^ +S3_ENDPOINT: \$\{S3_ENDPOINT:-http:\/\/rustfs:9000\}$/m);
+  assert.match(compose, /^ +S3_REGION: \$\{S3_REGION:-us-east-1\}$/m);
+});
+
 test("the names a server needs in the DNS include the wildcards, STUN and the redirects", () => {
   const names = dnsNames(production);
   for (const name of ["*.httpeers.net", "*.p.httpeers.net", "stun.httpeers.net"]) {
@@ -87,6 +108,8 @@ test("a mistake in the file is named", () => {
     [(r) => r.sites.push("x.${nowhere}"), /\$\{nowhere\}: no such name/],
     [(r) => r.sites.push("${cellb}"), /cellb\.dev is used twice/],
     [(r) => r.repositories.push("https://x.test/a b"), /repositories: not one/],
+    [(r) => (r.storage.endpoint = "https://s3.test"), /services\.storage: not with/],
+    [(r) => (r.storage.endpoint = "s3.test"), /storage\.endpoint: not/],
     [(r) => delete r.services.stats, /services\.stats/],
     [(r) => (r.redirects[0].to = "https://x.test } import evil"), /not an address/],
     [(r) => (r.wildcards = r.wildcards.slice(1)), /p\.httpeers\.net: under no wildcard/],

@@ -74,7 +74,8 @@ be stopped: two with one identity must not both be online.
 
 It restores the identities, starts the stacks, then restores the sites, the statistics and the LLM
 appliance's database. **It changes nothing on a server that already holds data**, unless `--force`
-is given. A renamed site keeps the old addresses inside its pages until it is published again.
+is given. Sites kept in another S3 service (`S3_ENDPOINT`) are left alone, with `--force` too: that
+service may hold newer ones than the backup. A renamed site keeps the old addresses inside its pages until it is published again.
 `restore-drill.sh` plays the whole of it: a server is lost and comes back under other names, in about
 a minute, with the relay, sites server, Umami and RustFS that run in production.
 
