@@ -1,0 +1,314 @@
+/**
+ * An environment: every domain name and public setting of one deployment, in one JSON file, and
+ * what is generated from it. Pure functions; env.mjs is the command.
+ *
+ * A name is written once, under `domains`, and used elsewhere as `${key}`: renaming a deployment
+ * is changing those lines. Secrets are never in the file: `SECRETS` says which are needed.
+ */
+
+const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+/** The DNS tokens docker-compose.yml hands to Caddy. */
+const TOKENS = ["GANDI_BEARER_TOKEN", "GANDI_CELLB_BEARER_TOKEN"];
+
+/** The secrets of each stack: `required` must have a value, `optional` are written when given. */
+export const SECRETS = {
+  edge: {
+    required: ["S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"],
+    optional: ["RELAY_KEY"],
+  },
+  umami: { required: ["UMAMI_DB_PASSWORD", "UMAMI_APP_SECRET"], optional: [] },
+  llm: {
+    required: [
+      "LITELLM_MASTER_KEY",
+      "LITELLM_SALT_KEY",
+      "POSTGRES_PASSWORD",
+      "UI_USERNAME",
+      "UI_PASSWORD",
+      "ADMIN_USER",
+      "ADMIN_PASSWORD",
+      "ADMIN_HTPASSWD",
+      "HUB_DOOR_SECRET",
+      "OPENROUTER_API_KEY",
+    ],
+    optional: [],
+  },
+  backup: {
+    required: [
+      "RESTIC_REPOSITORY",
+      "RESTIC_PASSWORD",
+      "AWS_ACCESS_KEY_ID",
+      "AWS_SECRET_ACCESS_KEY",
+    ],
+    optional: ["AWS_DEFAULT_REGION", "BACKUP_PING_URL"],
+  },
+};
+
+/** Reads an environment: names filled in, every host checked. Throws one error naming each problem. */
+export function readEnvironment(text) {
+  const raw = JSON.parse(text);
+  const problems = [];
+  const domains = raw.domains ?? {};
+  const fill = (value) => {
+    if (typeof value === "string") {
+      return value.replace(/\$\{(\w+)\}/g, (whole, key) => {
+        if (Object.hasOwn(domains, key)) return domains[key];
+        problems.push(`${whole}: no such name under "domains"`);
+        return whole;
+      });
+    }
+    if (Array.isArray(value)) return value.map(fill);
+    if (value && typeof value === "object") {
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, fill(v)]));
+    }
+    return value;
+  };
+  const env = { sessions: [], wildcards: [], sites: [], redirects: [], ...fill(raw), domains };
+
+  const host = (name, where) => {
+    if (typeof name !== "string" || !HOST.test(name)) {
+      problems.push(`${where}: not a host name: ${name}`);
+    }
+  };
+  for (const [key, name] of Object.entries(domains)) host(name, `domains.${key}`);
+  for (const key of ["relay", "storage", "stun", "stats", "chat"]) {
+    host(env.services?.[key], `services.${key}`);
+  }
+  for (const s of env.sessions) {
+    host(s.zone, "sessions");
+    if (!s.framedBy?.length) problems.push(`sessions ${s.zone}: "framedBy" is empty`);
+    for (const name of s.framedBy ?? []) host(name, `sessions ${s.zone} framedBy`);
+  }
+  for (const w of env.wildcards) {
+    host(w.zone, "wildcards");
+    if (!TOKENS.includes(w.token)) {
+      problems.push(`wildcards ${w.zone}: "token" is one of ${TOKENS.join(", ")}`);
+    }
+    if (!["dns", "http"].includes(w.exactNames)) {
+      problems.push(`wildcards ${w.zone}: "exactNames" is "dns" or "http"`);
+    }
+  }
+  for (const name of env.sites) host(name, "sites");
+  for (const r of env.redirects) {
+    for (const name of r.from ?? []) host(name, "redirects");
+    for (const { to } of [r, ...(r.paths ?? [])]) {
+      // It is written into the Caddyfile: one word, one absolute address.
+      if (!/^https:\/\/[^\s"`]+$/.test(to ?? "")) problems.push(`redirects: not an address: ${to}`);
+    }
+    for (const p of r.paths ?? []) {
+      if (!/^\S+$/.test(p.path ?? p.regexp ?? ""))
+        problems.push(`redirects: not a path: ${p.path}`);
+    }
+  }
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(env.name ?? ""))
+    problems.push("name: lowercase, digits, hyphens");
+  for (const key of ["edge", "llm"]) {
+    if (!/^\/[\w./-]+$/.test(env.paths?.[key] ?? "")) problems.push(`paths.${key}: not a folder`);
+  }
+  if (!/^[^\s@]+@[^\s@]+$/.test(env.acmeEmail ?? "")) problems.push("acmeEmail: not an address");
+  if (!/^[a-z0-9][a-z0-9.-]+$/.test(env.storage?.bucket ?? "")) problems.push("storage.bucket");
+
+  const seen = new Set();
+  for (const name of blockNames(env)) {
+    if (seen.has(name)) problems.push(`${name} is used twice`);
+    seen.add(name);
+  }
+  // A session zone's certificate is a wildcard, which only a DNS token can issue.
+  for (const s of env.sessions) {
+    if (!wildcardOf(env, s.zone)) problems.push(`sessions ${s.zone}: under no wildcard zone`);
+  }
+  if (problems.length > 0)
+    throw new Error(`the environment is not valid:\n  ${problems.join("\n  ")}`);
+  return env;
+}
+
+/** Every name with a block of its own in the Caddyfile. */
+function blockNames(env) {
+  return [
+    env.services?.relay,
+    env.services?.storage,
+    env.services?.stats,
+    ...env.sessions.map((s) => `*.${s.zone}`),
+    ...env.sites,
+    ...env.redirects.flatMap((r) => r.from ?? []),
+    ...env.wildcards.map((w) => `*.${w.zone}`),
+  ];
+}
+
+const within = (name, zone) => name === zone || name.endsWith(`.${zone}`);
+const wildcardOf = (env, name) => env.wildcards.find((w) => within(name, w.zone));
+
+/** The names that must resolve to the server, as Caddy, the relay and STUN need them. */
+export function dnsNames(env) {
+  return [...new Set([...blockNames(env), env.services.stun, env.services.chat])].sort();
+}
+
+const block = (names, lines) =>
+  `${[].concat(names).join(", ")} {\n${lines.map((l) => (l ? `\t${l}` : "")).join("\n")}\n}\n`;
+
+/** The whole Caddyfile. Why each part is as it is: README.md, "The Caddyfile". */
+export function caddyfile(env) {
+  const snippet = (w) => `dns_${w.token.toLowerCase()}`;
+  // DNS-01 for the wildcards and, where the zone asks for it, the exact names under them; every
+  // other name gets its certificate over HTTP-01, by itself.
+  const tls = (name) => {
+    const w = wildcardOf(env, name.replace(/^\*\./, ""));
+    return w && (name.startsWith("*.") || w.exactNames === "dns")
+      ? [`import ${snippet(w)}`, ""]
+      : [];
+  };
+  const out = [
+    `# GENERATED from deploy/env/${env.name}.json by deploy/env/env.mjs. Edit that file, not this one.`,
+    "# Why each part is as it is: deploy/env/README.md.",
+    block([], ["email {$ACME_EMAIL}"]).trimStart(),
+  ];
+  // Two zones may share a token, but Caddy refuses a snippet defined twice.
+  for (const w of new Map(env.wildcards.map((w) => [w.token, w])).values()) {
+    out.push(
+      block(`(${snippet(w)})`, [
+        "tls {",
+        `\tdns gandi {$${w.token}}`,
+        "\tpropagation_delay 2m",
+        "\tpropagation_timeout 10m",
+        "\tresolvers 1.1.1.1 8.8.8.8",
+        "}",
+      ]),
+    );
+  }
+  out.push(
+    block(env.services.relay, [
+      ...tls(env.services.relay),
+      "handle /.well-known/httpeers-relay.json {",
+      "\troot * /srv/bootstrap",
+      "\tfile_server",
+      '\theader Content-Type "application/json"',
+      '\theader Cache-Control "public, max-age=300"',
+      '\theader Access-Control-Allow-Origin "*"',
+      "}",
+      "handle {",
+      "\treverse_proxy relay:9090",
+      "}",
+    ]),
+    block(env.services.storage, [...tls(env.services.storage), "reverse_proxy rustfs:9000"]),
+    block(env.services.stats, [...tls(env.services.stats), "reverse_proxy umami:3000"]),
+  );
+  for (const s of env.sessions) {
+    const ancestors = s.framedBy.flatMap((name) => [`https://${name}`, `https://*.${name}`]);
+    out.push(
+      block(`*.${s.zone}`, [
+        ...tls(`*.${s.zone}`),
+        `header Content-Security-Policy "frame-ancestors 'self' ${ancestors.join(" ")}"`,
+        "",
+        "reverse_proxy sites:3000 {",
+        `\theader_up Host ${s.zone}`,
+        "}",
+      ]),
+    );
+  }
+  for (const name of env.sites) out.push(block(name, [...tls(name), "reverse_proxy sites:3000"]));
+  for (const r of env.redirects) {
+    // One block per kind of certificate: names in one block share it.
+    const groups = Map.groupBy(r.from, (name) => tls(name).join());
+    for (const names of groups.values()) out.push(block(names, [...tls(names[0]), ...redirect(r)]));
+  }
+  for (const w of env.wildcards) {
+    out.push(block(`*.${w.zone}`, [...tls(`*.${w.zone}`), "reverse_proxy sites:3000"]));
+  }
+  return out.join("\n");
+}
+
+function redirect({ paths = [], to }) {
+  if (paths.length === 0) return [`redir ${to} permanent`];
+  const matchers = [];
+  // `route` keeps the written order: the first that matches answers.
+  const rules = paths.map((p, i) => {
+    if (p.path) return `\tredir ${p.path} ${p.to} permanent`;
+    matchers.push(`@r${i} path_regexp r${i} ${p.regexp}`);
+    return `\tredir @r${i} ${p.to.replace(/\{re\.(\d+)\}/g, `{re.r${i}.$1}`)} permanent`;
+  });
+  return [...matchers, "route {", ...rules, `\tredir ${to} permanent`, "}"];
+}
+
+/** One .env line. Quoted when needed: compose expands `$` in a bare or double-quoted value. */
+export function envLine(name, value) {
+  if (/[\r\n']/.test(value)) throw new Error(`${name}: a quote or a line break cannot be written`);
+  return /^[A-Za-z0-9_@%+=:,./-]*$/.test(value) ? `${name}=${value}` : `${name}='${value}'`;
+}
+
+/**
+ * The .env of each stack. `secrets` is a record of values. Names are returned with it, never a
+ * value: the `missing` ones, the optional ones `without` a value, and those no stack knows, `unused`.
+ */
+export function stackSettings(env, secrets) {
+  const used = env.wildcards.map((w) => w.token);
+  const publicSettings = {
+    edge: {
+      ACME_EMAIL: env.acmeEmail,
+      RELAY_ANNOUNCE_ADDRS: `/dns4/${env.services.relay}/tcp/443/tls/ws`,
+      S3_BUCKET: env.storage.bucket,
+      // The compose file refuses to start without both.
+      ...Object.fromEntries(TOKENS.filter((t) => !used.includes(t)).map((t) => [t, "unused"])),
+    },
+    umami: {},
+    llm: {
+      COMPOSE_PROJECT_NAME: "httpeers-llm",
+      COMPOSE_FILE: "compose.yml:compose.server.yml:compose.release.yml",
+      APPLIANCE_DATA_DIR: `${env.paths.llm}/data`,
+      HUB_JOIN_PAGE_URL: `https://${env.services.chat}/mesh.html`,
+    },
+    backup: {
+      // The name its snapshots carry: two servers under one name would replace each other's.
+      BACKUP_HOST: env.name,
+      BACKUP_EDGE_DIR: env.paths.edge,
+      BACKUP_UMAMI_DIR: `${env.paths.edge}/umami`,
+      BACKUP_LLM_DIR: env.paths.llm,
+    },
+  };
+  const files = {};
+  const missing = [];
+  const without = [];
+  const known = new Set(TOKENS);
+  for (const [stack, { required, optional }] of Object.entries(SECRETS)) {
+    const needed = stack === "edge" ? [...used, ...required] : required;
+    const lines = Object.entries(publicSettings[stack]).map(([k, v]) => envLine(k, v));
+    for (const name of [...new Set([...needed, ...optional])]) {
+      known.add(name);
+      if (secrets[name]) lines.push(envLine(name, secrets[name]));
+      else if (needed.includes(name)) missing.push(`${stack}: ${name}`);
+      else without.push(`${stack}: ${name}`);
+    }
+    files[stack] = `${lines.join("\n")}\n`;
+  }
+  const unused = Object.keys(secrets).filter((name) => !known.has(name));
+  return { files, missing, without, unused };
+}
+
+/**
+ * The GitHub variables that send every site to this environment (statewalker-ci's README, "Where
+ * sites are published"). `base` is the environment whose names the projects' workflows hold.
+ */
+export function githubVariables(env, base) {
+  const renamed = Object.entries(base.domains).filter(
+    ([key, name]) => env.domains[key] && env.domains[key] !== name,
+  );
+  return {
+    SITES_S3_ENDPOINT: `https://${env.services.storage}`,
+    SITES_S3_BUCKET: env.storage.bucket,
+    ...(renamed.length > 0
+      ? {
+          SITES_DOMAINS: JSON.stringify(
+            Object.fromEntries(renamed.map(([key, name]) => [name, env.domains[key]])),
+          ),
+        }
+      : {}),
+  };
+}
+
+/** A .env-style secrets file as a record. */
+export function parseSecrets(text) {
+  const out = {};
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^([A-Z][A-Z0-9_]*)=(.*)$/.exec(line);
+    if (m) out[m[1]] = m[2].replace(/^(['"])(.*)\1$/, "$2");
+  }
+  return out;
+}

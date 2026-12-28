@@ -45,7 +45,8 @@ image cannot solve the DNS-01 challenge below).
 | File | What it is |
 |---|---|
 | `docker-compose.yml` | the five services, their volumes and the `httpeers_edge` network |
-| `Caddyfile` | routing by `Host`, the wildcard certificates, the relay's bootstrap document (bind-mounted, not in the image) |
+| `env/` | **every domain name and public setting in one file per environment**, and the command that generates the Caddyfile and the stacks' settings from it (`env/README.md`) |
+| `Caddyfile` | generated from `env/production.json`, never edited by hand: routing by `Host`, the wildcard certificates, the relay's bootstrap document (bind-mounted, not in the image) |
 | `ingress/Dockerfile` | Caddy with the Gandi DNS module (`ghcr.io/statewalker/httpeers-ingress`) |
 | `.env.example` | `ACME_EMAIL`, `GANDI_BEARER_TOKEN`, `RELAY_ANNOUNCE_ADDRS`, `RELAY_KEY`, `S3_*`, `SITES_CACHE_TTL_MS` |
 | `llm-appliance/` | the separate LLM appliance stack |
@@ -233,7 +234,7 @@ no container restart either:
 
 ```sh
 # validate the new file against the running image, BEFORE it replaces the live one
-docker run --rm -e GANDI_BEARER_TOKEN=x -e ACME_EMAIL=x@example.com \
+docker run --rm -e GANDI_BEARER_TOKEN=x -e GANDI_CELLB_BEARER_TOKEN=x -e ACME_EMAIL=x@example.com \
   -v "$PWD/Caddyfile.new:/etc/caddy/Caddyfile:ro" \
   ghcr.io/statewalker/httpeers-ingress:latest caddy validate --config /etc/caddy/Caddyfile
 cp -p Caddyfile Caddyfile.bak.$(date +%Y%m%d)

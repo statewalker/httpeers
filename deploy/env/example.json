@@ -1,0 +1,103 @@
+{
+  "name": "example",
+  "domains": {
+    "mesh": "mesh.example.net",
+    "httpeers": "mesh.example.com",
+    "httpeersOrg": "mesh.example.org",
+    "cellb": "cells.example.dev",
+    "main": "example.com",
+    "mainOrg": "example.org"
+  },
+  "acmeEmail": "admin@${mesh}",
+  "services": {
+    "relay": "relay.${mesh}",
+    "storage": "s3.${mesh}",
+    "stun": "stun.${mesh}",
+    "stats": "stats.${main}",
+    "chat": "llm-chat.${mesh}"
+  },
+  "sessions": [
+    {
+      "zone": "p.${mesh}",
+      "framedBy": ["${mesh}"]
+    },
+    {
+      "zone": "s.${mesh}",
+      "framedBy": ["${mesh}"]
+    }
+  ],
+  "wildcards": [
+    {
+      "zone": "${mesh}",
+      "token": "GANDI_BEARER_TOKEN",
+      "exactNames": "dns"
+    },
+    {
+      "zone": "${cellb}",
+      "token": "GANDI_CELLB_BEARER_TOKEN",
+      "exactNames": "http"
+    }
+  ],
+  "sites": ["${httpeers}", "${cellb}", "vcs.${main}", "platform.${main}", "fsm.${main}", "${main}"],
+  "redirects": [
+    {
+      "from": ["www.${cellb}", "cellb.${mesh}"],
+      "to": "https://${cellb}{uri}"
+    },
+    {
+      "from": ["www.${httpeers}", "${httpeersOrg}", "www.${httpeersOrg}"],
+      "to": "https://${httpeers}{uri}"
+    },
+    {
+      "from": ["vcs.${mainOrg}"],
+      "to": "https://vcs.${main}{uri}"
+    },
+    {
+      "from": ["www.${main}"],
+      "to": "https://${main}{uri}"
+    },
+    {
+      "from": ["blog.${main}"],
+      "paths": [
+        {
+          "path": "/2021-04-24/extensions-and-extension-points*",
+          "to": "https://${main}/blog/2021-04-24/extensions-and-extension-points/"
+        },
+        {
+          "path": "/2021-06-08/deterministic-hierarchical-finite-state-machine*",
+          "to": "https://${main}/blog/2021-06-08/deterministic-hierarchical-finite-state-machine/"
+        }
+      ],
+      "to": "https://${main}/blog/"
+    },
+    {
+      "from": ["dots.${main}"],
+      "paths": [
+        {
+          "path": "/adapter/newAdapter*",
+          "to": "https://${main}/dots/adapter/new-adapter/"
+        },
+        {
+          "path": "/adapter/getAdapter*",
+          "to": "https://${main}/dots/adapter/get-adapter/"
+        },
+        {
+          "regexp": "^/(adapter|context|listeners|registry|services|update-tracker)(/|$)",
+          "to": "https://${main}/dots/{re.1}/"
+        }
+      ],
+      "to": "https://${main}/dots/"
+    },
+    {
+      "from": ["webrun.${main}"],
+      "to": "https://${main}/projects/"
+    }
+  ],
+  "storage": {
+    "bucket": "web"
+  },
+  "paths": {
+    "edge": "/srv/edge",
+    "llm": "/srv/llm"
+  }
+}

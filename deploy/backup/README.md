@@ -83,7 +83,7 @@ identity must not both be online.
 
 1. Install Docker, and create the folders, external volumes and networks the stacks name.
 2. In a folder with `compose.yml` and an `.env` holding the destination, its key and
-   `RESTIC_PASSWORD`, run `restore fetch config /restored`. Put the stacks' settings back from
+   `RESTIC_PASSWORD`, and the old server's `BACKUP_HOST`, run `restore fetch config /restored`. Put the stacks' settings back from
    `./restored/config`, with the new names and addresses where they differ.
 3. Stop the relay and the hub if they run, then `restore relay`, `restore caddy` and
    `restore llm-hub`.
