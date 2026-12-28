@@ -133,9 +133,10 @@ done
 compose logs backup | grep -q "BACKUP OK" || fail "the first backup failed"
 compose logs backup | grep -q "VERIFY OK" || fail "the first check failed"
 backup healthy || fail "unhealthy after a good backup"
-[ "$(backup list | grep -cE ' (sites|umami|llm|relay|caddy|config) ')" = 6 ] || fail "not six snapshots"
+[ "$(backup list | grep -cE ' (sites|history|umami|llm|relay|caddy|config) ')" = 7 ] || fail "not seven snapshots"
 left=$(compose exec -T backup find /work/stage /work/verify -mindepth 1 -maxdepth 1 2>/dev/null)
-[ "$left" = /work/stage/sites ] || fail "copies with secrets were left behind: $left"
+[ "$left" = "/work/stage/history
+/work/stage/sites" ] || fail "copies with secrets were left behind: $left"
 s3 cat --include '*' store:backups >"$T/stored"
 if grep -qaE "relay-key|pw-umami|$SECRET" "$T/stored"; then fail "a secret is readable in the store"; fi
 ok "first backup made, checked and encrypted"
@@ -151,7 +152,53 @@ expect_failure "BACKUP FAILED: umami" backup once
 compose exec -T backup sh -c 'restic restore -q --tag sites latest:/work/stage/sites --target /tmp/s &&
   tr -d B </tmp/s/bucket/site.example/streamed.bin | cmp - /dev/null' || fail "a file replaced by one of the same size was not backed up"
 docker start "$P-umami" >/dev/null
+[ "$(backup history site.example | grep -c 'changed')" = 2 ] || fail "the change of a site is not a version of it"
+[ "$(backup history other.example | grep -c 'changed')" = 1 ] || fail "a site without a change has a new version"
 ok "a failing part does not stop the others, and fails the run"
+
+# ── 2b. Every version of a site stays, comes back, and opens with git alone ──
+i=0
+until docker exec "$P-umami" pg_isready -q -h 127.0.0.1 -U umami; do i=$((i + 1)); [ "$i" -lt 30 ] || fail "umami-db"; sleep 1; done
+bundles() { compose exec -T backup sh -c 'cd /work/stage/history && find . -name "*.bundle" | sort | xargs md5sum'; }
+bundles >"$T/bundles"
+# As a site could hold them: git's own settings are files like any other.
+mkdir -p "$T/s3/odd.example"
+printf '*\n' >"$T/s3/odd.example/.gitignore"
+printf '* text eol=lf\n' >"$T/s3/odd.example/.gitattributes"
+printf 'a\r\nb\r\n' >"$T/s3/odd.example/crlf.txt"
+s3 copy /s3/odd.example live:live-sites/odd.example
+s3 copy /s3/odd.example live:live-sites/pr-7-odd.example
+backup once >/dev/null 2>&1 || fail "backup with an odd site"
+bundles | grep -v odd.example | cmp - "$T/bundles" || fail "a day without a change changed the history"
+if backup history | grep -q pr-7; then fail "a preview is in the history"; fi
+odd=$(backup history odd.example | awk 'NR == 1 { print $1 }')
+first=$(backup history site.example | awk '/^[0-9a-f]+  / { v = $1 } END { print v }')
+restore site odd.example "$odd" /restored/odd || fail "restore a version into a folder"
+restore site site.example "$first" /restored/first || fail "restore the first version into a folder"
+docker run --rm -v "$T:/t" --entrypoint sh "$PG" -ec '
+  cmp /t/s3/odd.example/crlf.txt /t/restored/odd/crlf.txt
+  cmp /t/s3/odd.example/.gitignore /t/restored/odd/.gitignore
+  cmp /t/s3/site.example/index.html /t/restored/first/index.html
+  cmp /t/s3/site.example/streamed.bin /t/restored/first/streamed.bin' || fail "a version differs from what was published"
+expect_failure "REFUSED" restore site site.example "$first"
+expect_failure "no version" restore site site.example 0123abcd --force
+restore site site.example "$first" --force || fail "restore a version into the storage"
+s3 cat live:live-sites/site.example/index.html | grep -q "<h1>site</h1>" || fail "the earlier version is not published"
+[ -n "$(s3 lsf live:live-sites/other.example)" ] || fail "restoring one site touched another"
+rm -f "$T/bundles"
+compose exec -T backup rm -rf /work/history /work/stage/history
+backup once >/dev/null 2>&1 || fail "backup after the history was lost here"
+[ "$(backup history site.example | grep -c 'changed')" = 3 ] || fail "the history did not continue from the stored one"
+backup verify >/dev/null 2>&1 || fail "the history does not pass the check"
+echo "<h1>later</h1>" | s3 rcat live:live-sites/odd.example/index.html
+compose exec -T -e BACKUP_HISTORY_MAX_MB=0 -e BACKUP_PARTS="sites history" backup backup once >"$T/out" 2>&1 || { cat "$T/out"; fail "a history over its limit"; }
+grep -q "odd.example is over" "$T/out" || { cat "$T/out"; fail "a history over its limit goes on"; }
+[ "$(backup history odd.example | grep -c changed)" = 1 ] || fail "a history over its limit does not start again"
+[ "$(backup history site.example | grep -c changed)" = 3 ] || fail "another site lost its history"
+ok "every version of a site is kept, restored and opened by git; a day without a change adds nothing"
+s3 purge live:live-sites/odd.example
+s3 purge live:live-sites/pr-7-odd.example
+rm -rf "$T/s3/odd.example"
 
 # ── 3. No backup for too long, or a wrong password: visible ──
 compose exec -T backup sh -c 'cp /work/state/backup /work/state/was; echo 1000 >/work/state/backup'

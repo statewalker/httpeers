@@ -14,6 +14,7 @@ Each part is a snapshot of its own, so one that fails does not cost the others t
 | Part | What | Why it cannot be rebuilt |
 |---|---|---|
 | `sites` | the whole bucket the sites are served from, read over S3 | sites whose source is not published by CI any more |
+| `history` | every version of each site, as git bundles | what a site was at a date; the repositories only hold the sources |
 | `umami` | a dump of Umami's database | every recorded visit, the site ids, the accounts |
 | `llm` | the LLM hub's folder (`data/hub`) and a dump of LiteLLM's database | the hub's identity, its rules, the keys given out |
 | `relay` | the relay's key | every client pins the relay's peerId |
@@ -51,6 +52,30 @@ The start stops with an error when a folder, network or volume does not exist: c
 with `docker network ls` and `docker volume ls`, and set those that differ in `.env`. On a server
 without one of the stacks, leave its part out of `BACKUP_PARTS`, make an empty folder and an empty
 network, and name them there.
+
+## The history of the sites
+
+Every day, a site that changed since the day before becomes one more commit of a git repository of
+its own, and one more small file (`git bundle`). The backup keeps 14 days, 8 weeks and 12 months of
+everything; the history keeps every version. Two publications on one day are one version.
+
+```sh
+docker compose exec backup backup history                 # the sites
+docker compose exec backup backup history <host>          # its versions, with their dates
+docker compose run --rm restore site <host> <version> /restored/<host>   # into ./restored
+docker compose run --rm restore site <host> <version> --force            # published again, as it was
+```
+
+- **git alone opens it**, without our scripts: `restore fetch history /restored`, then
+  `git init site && cd site && for b in ../restored/history/<host>/*.bundle; do git fetch "$b"
+  '+refs/heads/*:refs/heads/*'; done && git checkout published`.
+- Pull request previews (`pr-*`) are left out.
+- **A site whose bundles pass 500 MB starts again** from the version of that day. The versions before
+  stay in the older snapshots, for as long as those are kept. Measured with
+  three releases of a 12 MB WebAssembly file: 3.2 MB for the first, then 1.0 and 0.6 MB. A single
+  file over 20 MB is stored whole each time it changes, to stay within the container's memory.
+- git keeps names and contents, not the files' dates.
+- A new server starts a history of its own. The old one stays in the old backup.
 
 ## Look after it
 

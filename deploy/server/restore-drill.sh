@@ -62,7 +62,7 @@ prepare() {
   } >"$T/$1.secrets"
   node deploy/env/env.mjs write "$T/$1.json" --secrets "$T/$1.secrets" --out "$T/$1.settings" >/dev/null
   # The LLM appliance is not here, and the image is the one built below.
-  printf 'BACKUP_PARTS=sites umami relay caddy config\nBACKUP_IMAGE=%s\nAWS_DEFAULT_REGION=us-east-1\n' "$IMAGE" >>"$T/$1.settings/backup.env"
+  printf 'BACKUP_PARTS=sites history umami relay caddy config\nBACKUP_IMAGE=%s\nAWS_DEFAULT_REGION=us-east-1\n' "$IMAGE" >>"$T/$1.settings/backup.env"
   deploy/server/bootstrap.sh --user "$WHO" --path "$T/$1" --llm-path "$T/$1-llm" --no-firewall \
     --settings "$T/$1.settings" ${2:+"$2"} >"$T/out" || { cat "$T/out"; fail "bootstrap of the $1 server"; }
 }
