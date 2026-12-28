@@ -114,6 +114,34 @@ describe("createHub", () => {
     await h.stop();
   });
 
+  // Everyone re-reads the mesh when its version moves, and only then: a removal
+  // that left it alone kept the removed member in every other member's list.
+  it("every change to the member list moves the mesh version", async () => {
+    const h = await hub();
+    let seen = h.meshView().version;
+    const moved = (): boolean => {
+      const before = seen;
+      seen = h.meshView().version;
+      return seen > before;
+    };
+
+    h.members.add(MEMBER, ["member"]);
+    expect(moved()).toBe(true);
+    h.members.setRoles(MEMBER, ["admin"]);
+    expect(moved()).toBe(true);
+    h.members.remove(MEMBER);
+    expect(moved()).toBe(true);
+    expect(h.meshView().members).toEqual([]);
+
+    h.members.add(MEMBER, ["member"]);
+    moved();
+    const removal = new Request(`http://hub/admin/members/${MEMBER}`, { method: "DELETE" });
+    await h.mounts.match(new URL(removal.url).pathname)?.(removal);
+    expect(moved()).toBe(true);
+
+    await h.stop();
+  });
+
   it("stop() is idempotent", async () => {
     const h = await hub();
     await h.stop();

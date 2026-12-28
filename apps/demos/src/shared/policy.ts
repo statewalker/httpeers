@@ -62,3 +62,27 @@ export function meshRules(): RuleSet {
 
 /** The mount-prefix first segment, and the ServiceWorker adapter key. One per origin. */
 export const EDGE_KEY = "peers";
+
+let photo: RuleSet | undefined;
+
+/** The photo scenario: a member may put a picture in the computer's inbox, and read nothing. */
+export function photoRules(): RuleSet {
+  photo ??= ruleSet({
+    version: 1,
+    rules: [
+      'capability("std:mesh.read")      <- role("member");',
+      'capability("std:presence.write") <- role("member");',
+      'capability("app:inbox.send")     <- role("member");',
+      'capability("std:mesh.admin")     <- role("admin");',
+      'role("member")                   <- role("admin");',
+    ],
+    policies: [
+      'allow if capability("std:mesh.read"), resource("/.well-known")' +
+        ' or capability("std:mesh.read"), resource($r), $r.starts_with("/.well-known/");',
+      'allow if capability("app:inbox.send"), resource("/inbox"), operation("POST");',
+      'allow if capability("std:mesh.admin"), resource("/admin")' +
+        ' or capability("std:mesh.admin"), resource($r), $r.starts_with("/admin/");',
+    ],
+  });
+  return photo;
+}

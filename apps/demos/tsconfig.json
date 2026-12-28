@@ -5,8 +5,9 @@
     // where including it is how a DOM-only global slips into isomorphic code.
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"],
+    "jsx": "react-jsx",
     "rootDir": ".",
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "*.ts"]
 }

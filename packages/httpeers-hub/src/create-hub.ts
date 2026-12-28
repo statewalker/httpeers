@@ -183,7 +183,7 @@ export async function createHub(init: CreateHubInit): Promise<Hub> {
       status: (id) => state.invitations.status(id),
       pending: () => state.invitations.pending(),
     },
-    members: state.memberStore,
+    members: endpoints.members,
     isMember: (peerId) => state.memberStore.get(peerId) !== undefined,
     revocations,
     rules: init.policies,
@@ -192,7 +192,7 @@ export async function createHub(init: CreateHubInit): Promise<Hub> {
       // founds a fresh mesh under the SAME peerId — which is the one thing
       // this cannot undo, and why it is a separate call rather than something
       // `stop()` does.
-      for (const record of state.memberStore.list()) state.memberStore.remove(record.peerId);
+      for (const record of endpoints.members.list()) endpoints.members.remove(record.peerId);
       await snapshots.flushed();
     },
     async stop() {
