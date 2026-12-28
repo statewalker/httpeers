@@ -188,7 +188,10 @@ check_files() { # <stack> <sha>
     say "that commit has no environment named $name (deploy/env)"
     return 1
   }
-  caddy=$(compose --project-directory "$ROOT" -f "releases/$2/edge/docker-compose.yml" config --images caddy | head -1)
+  # Not `config --images caddy`: it lists the services caddy depends on too, in any order.
+  caddy=$(compose --project-directory "$ROOT" -f "releases/$2/edge/docker-compose.yml" config |
+    awk '/^  [^ ]/ { service = $1 } service == "caddy:" && $1 == "image:" { print $2; exit }')
+  [ -n "$caddy" ] || { say "the new compose file has no caddy service"; return 1; }
   docker pull -q "$caddy" >/dev/null 2>&1 || true
   docker run --rm --env-file .env -v "$ROOT/releases/$2/edge/Caddyfile:/etc/caddy/Caddyfile:ro" "$caddy" \
     caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >"releases/$2/caddy.log" 2>&1 || {

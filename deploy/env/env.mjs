@@ -44,7 +44,7 @@ const load = (file) => {
 const usage = () =>
   read(fileURLToPath(import.meta.url))
     .split("\n")
-    .slice(1, 16)
+    .slice(1, 14)
     .map((l) => l.replace(/^ ?\/?\*+\/? ?/, ""))
     .join("\n");
 
