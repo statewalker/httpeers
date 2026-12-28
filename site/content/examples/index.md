@@ -52,13 +52,14 @@ at runtime from `relay.httpeers.net`. Source and details: [the demo sites](/docs
 
 ### Try them
 
-1. Open [hub.httpeers.net](https://hub.httpeers.net/). The tab becomes the mesh's hub and mints
-   invitations, shown as QR codes.
-2. Open [images.httpeers.net](https://images.httpeers.net/) (on another device, or in another
-   window) and paste or scan the invitation into its join widget. It joins and serves its gallery
-   to the mesh; add a picture of your own with the camera or file input.
-3. Do the same on [app.httpeers.net](https://app.httpeers.net/) with a fresh invitation (each is
-   single-use). It finds the images provider and calls it with a bare `fetch()`. Its **Open in a
+1. Open [hub.httpeers.net](https://hub.httpeers.net/) on a computer and keep it open. The tab
+   becomes the mesh's hub.
+2. Choose **share their own pictures**, create an invitation, and scan its QR code with a phone's
+   camera (or open the link in another window). The images page opens, joins, and serves its
+   gallery to the mesh; add a picture of your own with the camera or file input.
+3. Back on the hub, choose **see what this group shares**, create a second invitation (each lets
+   in one page, once) and open its link. The app page finds the images provider and calls it with a
+   bare `fetch()`. Its **Open in a
    new session** button opens the hub's app in a fresh `<random>.p.httpeers.net` origin that can
    reach only that peer.
 4. Each page's join widget shows how it reaches the hub, `Connected (direct)` or

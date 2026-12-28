@@ -54,6 +54,9 @@ import {
 } from "@statewalker/httpeers-libp2p";
 import { createBrowserNode } from "./browser-profile.js";
 
+/** How often the hub looks for members that stopped sending heartbeats. The daemon's value. */
+const SWEEP_INTERVAL_MS = 5_000;
+
 /** Lifecycle states, in order, each reported once. */
 export type BrowserHubState =
   | "connecting-relay"
@@ -155,6 +158,8 @@ export async function startBrowserHub(init: StartBrowserHubInit): Promise<Browse
       extraMounts: init.extraMounts,
       ownAdvertisements: init.ownAdvertisements,
       maxTokenTtlMs: ttlMs,
+      // Without it nobody ever leaves: a member that closed its page stays `online`.
+      sweepIntervalMs: SWEEP_INTERVAL_MS,
       mintToken: async (sub, roles) => mintToken({ signer, sub, roles, ttlMs }),
     });
     isMember = (peerId) => hub.isMember(peerId);

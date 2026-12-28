@@ -45,7 +45,7 @@ apps/session-shell/    the empty session every <random>.p.httpeers.net serves
 apps/hub/              the Node hub daemon (identity, rules, service modules, admin UI), and its image
 apps/appliance-prepare/ hardware probe and config generator for the local-model LLM appliance
 apps/llm-chat/         the chat page: standalone (index.html) or over the mesh (mesh.html)
-apps/demos/            the demo sites: hub, app, images, proxy
+apps/demos/            the demo sites: photo, album; and hub, app, images, proxy
 deploy/                the production compose stack, the Caddyfile, the ingress image
 deploy/llm-appliance/  hub + LiteLLM + Postgres + Traefik, locally or on the server
 tools/publish/         shell toolkit: publish sites by editing a folder

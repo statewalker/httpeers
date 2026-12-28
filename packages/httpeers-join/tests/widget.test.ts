@@ -292,6 +292,26 @@ describe("actions call the session", () => {
     expect(input.value).toBe("");
   });
 
+  it("a failed join offers Try again, and keeps the original error behind a toggle", async () => {
+    const session = fakeSession();
+    const w = mount({ session });
+    const state = stateOf({ kind: "failed", message: "Could not reach it.", detail: "reset by X" });
+    w.update({ ...state, controls: { ...state.controls, reconnect: true } });
+
+    expect(q(".hp-join-message")?.textContent).toBe("Could not reach it.");
+    expect(shown(".hp-join-detail")).toBe(true);
+    expect(q<HTMLDetailsElement>(".hp-join-detail")?.open).toBe(false);
+    expect(q(".hp-join-detail")?.textContent).toContain("reset by X");
+    expect(q(".hp-join-reconnect")?.textContent).toBe("Try again");
+    q<HTMLButtonElement>(".hp-join-reconnect")?.click();
+    await flush();
+    expect(session.calls).toEqual(["reconnect"]);
+
+    w.update(stateOf({ kind: "disconnected", message: "m" }));
+    expect(q(".hp-join-reconnect")?.textContent).toBe("Reconnect");
+    expect(shown(".hp-join-detail")).toBe(false);
+  });
+
   it("disconnect and reconnect", async () => {
     const session = fakeSession();
     const w = mount({ session });

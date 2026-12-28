@@ -198,6 +198,14 @@ export interface MemberHandle {
   stop(): Promise<void>;
 }
 
+/** Neither a direct connection nor the relay reached the hub. */
+export class HubUnreachableError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "HubUnreachableError";
+  }
+}
+
 export class MemberJoinError extends Error {
   constructor(
     readonly reason:
@@ -350,7 +358,7 @@ export async function startMember(init: StartMemberInit): Promise<MemberHandle> 
         await reachHubRelayed(node, relayAddr, hubPeerId);
         hubLink = "relay";
       } catch (relayErr) {
-        throw new Error(
+        throw new HubUnreachableError(
           `startMember: the hub (${hubPeerId}) could not be reached over WebRTC ` +
             `(${String(upgradeErr)}) nor over a relay circuit (${String(relayErr)}).`,
           { cause: relayErr },
@@ -430,7 +438,7 @@ export async function startMember(init: StartMemberInit): Promise<MemberHandle> 
         try {
           await reachHubRelayed(node, relayAddr, hubPeerId);
         } catch (relayErr) {
-          throw new Error(
+          throw new HubUnreachableError(
             `startMember: the hub (${hubPeerId}) refused a reservation (${String(refused)}), ` +
               `and the relay circuit to it could not be opened (${String(relayErr)}).`,
             { cause: relayErr },

@@ -31,6 +31,7 @@ import type { PeerSession, SessionState } from "@statewalker/httpeers-member";
 import { createSession } from "@statewalker/httpeers-member/browser";
 import { MARKER, type Upstream } from "@statewalker/webrun-http-proxy";
 import { Hono } from "hono";
+import { dropSpentInvitation, followLaterInvitations } from "../shared/invitation-link.js";
 import { EDGE_KEY, meshRules } from "../shared/policy.js";
 import { proxyUpstream, rewriteForUpstream } from "../shared/proxy-upstream.js";
 import { needsPermissiveGater, readRelayAddrs } from "../shared/relay.js";
@@ -225,6 +226,7 @@ function render(state: SessionState): void {
 
   // The join form, the phase and its message, and the session controls.
   joinWidget?.update(state);
+  if (state.phase.kind === "live") dropSpentInvitation();
 }
 
 async function main(): Promise<void> {
@@ -251,6 +253,7 @@ async function main(): Promise<void> {
   el<HTMLFormElement>("add-route-form").addEventListener("submit", (e) => void addRoute(e));
   el<HTMLFormElement>("console-form").addEventListener("submit", (e) => void sendConsole(e));
 
+  followLaterInvitations();
   await session.start();
 }
 

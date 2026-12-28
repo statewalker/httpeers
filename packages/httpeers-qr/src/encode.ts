@@ -1,13 +1,9 @@
 /**
  * An invitation as a QR code.
  *
- * WHAT IT ENCODES, AND WHY THAT AND NOTHING ELSE. The bare invitation code --
- * exactly the string the join field already accepts. Not a deep link to a
- * particular page, because `../../pages/hub/main.ts` states the rule this
- * upholds: an invitation is NOT tied to a page. Any page redeems any code, and
- * the hub never learns which origin used it. A QR carrying
- * `https://app.httpeers.net/?join=...` would quietly reverse that and teach the
- * hub about its guests' URLs.
+ * WHAT IT ENCODES. The string it is given: a bare invitation, or a link that
+ * opens a page and carries one. An invitation is not tied to a page, so which
+ * of the two is the caller's choice (README, "It encodes what it is given").
  *
  * SVG, NOT CANVAS. It stays crisp at any size, survives a screenshot or a
  * print at full resolution, and needs no element to exist before it can be

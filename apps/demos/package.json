@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The four demo sites — hub, app, images and proxy — built on the extracted libraries.",
+  "description": "The demo sites, built on the extracted libraries: two scenarios (photo, album) and four technical pages (hub, app, images, proxy).",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/statewalker/httpeers.git",
@@ -14,7 +14,7 @@
   },
   "homepage": "https://github.com/statewalker/httpeers/tree/main/apps/demos#readme",
   "scripts": {
-    "build": "pnpm run build:hub && pnpm run build:images && pnpm run build:app && pnpm run build:proxy",
+    "build": "pnpm run build:hub && pnpm run build:images && pnpm run build:app && pnpm run build:proxy && pnpm run build:photo && pnpm run build:album",
     "build:hub": "node scripts/copy-assets.mjs && vite build --config vite.hub.config.ts",
     "dev:hub": "node scripts/copy-assets.mjs && vite --config vite.hub.config.ts",
     "test": "vitest run",
@@ -33,10 +33,19 @@
     "deploy": "node scripts/deploy.mjs",
     "live-smoke": "node scripts/live-smoke.mjs",
     "join-smoke": "node scripts/join-smoke.mjs",
-    "session-smoke": "node scripts/session-smoke.mjs"
+    "session-smoke": "node scripts/session-smoke.mjs",
+    "build:photo": "node scripts/copy-assets.mjs && vite build --config vite.photo.config.ts",
+    "dev:photo": "node scripts/copy-assets.mjs && vite --config vite.photo.config.ts",
+    "build:album": "node scripts/copy-assets.mjs && vite build --config vite.album.config.ts",
+    "dev:album": "node scripts/copy-assets.mjs && vite --config vite.album.config.ts",
+    "scenario-smoke": "node scripts/scenario-smoke.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "catalog:",
     "@libp2p/interface": "catalog:",
+    "@radix-ui/react-dialog": "catalog:",
+    "@radix-ui/react-label": "catalog:",
+    "@radix-ui/react-slot": "catalog:",
     "@statewalker/httpeers-access": "workspace:^",
     "@statewalker/httpeers-bridge": "workspace:^",
     "@statewalker/httpeers-core": "workspace:^",
@@ -51,12 +60,28 @@
     "@statewalker/webrun-files-mem": "catalog:",
     "@statewalker/webrun-http-browser": "catalog:",
     "@statewalker/webrun-http-proxy": "catalog:",
-    "hono": "catalog:"
+    "class-variance-authority": "catalog:",
+    "clsx": "catalog:",
+    "hono": "catalog:",
+    "idb-keyval": "catalog:",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "tailwind-merge": "catalog:"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
     "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "jsdom": "catalog:",
     "playwright": "catalog:",
+    "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

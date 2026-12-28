@@ -11,7 +11,13 @@
  * is the question nothing else can — does a member actually join a hub that is
  * itself a browser tab, over a real WebRTC circuit.
  *
+ * The images page joins by opening the hub's invitation LINK, as a phone's camera
+ * app does; the others paste the invitation.
+ *
  *   node scripts/join-smoke.mjs
+ *
+ * `JOIN_SMOKE_RELAY_DOC=<file>` uses a relay on this machine instead of the live
+ * one: the file is what the relay wrote to its `RELAY_BOOTSTRAP_PATH`.
  */
 
 import { readFile } from "node:fs/promises";
@@ -53,7 +59,21 @@ const hub = await serve("hub");
 const images = await serve("images");
 const app = await serve("app");
 const proxy = await serve("proxy");
-const browser = await chromium.launch();
+const relayDoc = process.env.JOIN_SMOKE_RELAY_DOC;
+const launched = await chromium.launch();
+const browser = {
+  close: () => launched.close(),
+  async newPage() {
+    const tab = await launched.newPage();
+    if (relayDoc != null) {
+      const body = await readFile(relayDoc, "utf8");
+      await tab.route("https://relay.httpeers.net/.well-known/httpeers-relay.json", (route) =>
+        route.fulfill({ contentType: "application/json", body }),
+      );
+    }
+    return tab;
+  },
+};
 const problems = [];
 
 /** Mint one invitation and return its blob, waiting until it differs from `previous`. */
@@ -88,7 +108,12 @@ try {
   // --- the hub comes up and mints -----------------------------------------
   const hubTab = await browser.newPage();
   watch(hubTab, "hub");
-  await hubTab.goto(hub.url);
+  const hubUrl = new URL(hub.url);
+  for (const [name, page] of Object.entries({ app, images, proxy })) {
+    hubUrl.searchParams.set(name, page.url);
+  }
+  await hubTab.goto(hubUrl.href);
+  await hubTab.selectOption("#mint-page", "images");
   await hubTab.waitForFunction(() => document.querySelector("#state")?.textContent === "ready", {
     timeout: 90_000,
   });
@@ -102,15 +127,9 @@ try {
   // --- the member joins with it -------------------------------------------
   const imagesTab = await browser.newPage();
   watch(imagesTab, "images");
-  await imagesTab.goto(images.url);
-  await imagesTab.waitForFunction(
-    () => document.querySelector("#state")?.textContent === "needs-invitation",
-    { timeout: 60_000 },
-  );
-  console.log("images   : needs-invitation (correct: no hubPeerId is published)");
-
-  await imagesTab.fill(".hp-join-input", blob);
-  await imagesTab.click(".hp-join-submit");
+  const link = await hubTab.getAttribute("#invitation-rows a", "href");
+  if (!link?.startsWith(`${images.url}#join=`)) throw new Error(`unexpected link: ${link}`);
+  await imagesTab.goto(link);
   await imagesTab.waitForFunction(
     () => {
       const s = document.querySelector("#state")?.textContent ?? "";
@@ -123,6 +142,10 @@ try {
   const peerId = (await imagesTab.textContent("#peer-id"))?.trim();
   const status = (await imagesTab.textContent(".hp-join-status"))?.trim();
   console.log(`images   : ${state} — ${peerId}`);
+  const spent = !(await imagesTab.evaluate(() => location.hash)).includes("join=");
+  console.log(
+    `address  : ${spent ? "the spent invitation is gone" : "STILL HOLDS THE INVITATION"}`,
+  );
   if (status) console.log(`status   : ${status.slice(0, 200)}`);
 
   // --- and the hub sees it ------------------------------------------------
@@ -310,7 +333,7 @@ try {
   if (problems.length > 0)
     console.log(`problems : ${problems.slice(0, 6).join(" | ").slice(0, 900)}`);
   process.exitCode =
-    state === "live" && appState === "live" && proxyState === "live" && gotCustom ? 0 : 1;
+    state === "live" && appState === "live" && proxyState === "live" && gotCustom && spent ? 0 : 1;
 } finally {
   await browser.close();
   hub.server.close();

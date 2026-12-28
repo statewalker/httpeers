@@ -60,5 +60,62 @@ export function meshRules(): RuleSet {
   return built;
 }
 
+let album: RuleSet | undefined;
+
+/**
+ * The album: everyone in it is equal. Any member sees the photos, invites, and
+ * removes; there is no owner's role, only the page that happens to run the hub.
+ */
+export function albumRules(): RuleSet {
+  album ??= ruleSet({
+    version: 1,
+    rules: [
+      'capability("std:mesh.read")      <- role("member");',
+      'capability("std:presence.write") <- role("member");',
+      'capability("app:images.read")    <- role("member");',
+      'capability("app:people.invite")  <- role("member");',
+      'capability("app:people.remove")  <- role("member");',
+      'capability("std:mesh.admin")     <- role("admin");',
+      'role("member")                   <- role("admin");',
+    ],
+    policies: [
+      'allow if capability("std:mesh.read"), resource("/.well-known")' +
+        ' or capability("std:mesh.read"), resource($r), $r.starts_with("/.well-known/");',
+      'allow if capability("app:images.read"), resource("/images")' +
+        ' or capability("app:images.read"), resource($r), $r.starts_with("/images/");',
+      'allow if capability("app:people.invite"), resource("/invitations"), operation("POST")' +
+        ' or capability("app:people.invite"), resource($r), $r.starts_with("/invitations/"), operation("GET");',
+      'allow if capability("app:people.remove"), resource($r), $r.starts_with("/people/"), operation("DELETE");',
+      'allow if capability("std:mesh.admin"), resource("/admin")' +
+        ' or capability("std:mesh.admin"), resource($r), $r.starts_with("/admin/");',
+    ],
+  });
+  return album;
+}
+
 /** The mount-prefix first segment, and the ServiceWorker adapter key. One per origin. */
 export const EDGE_KEY = "peers";
+
+let photo: RuleSet | undefined;
+
+/** The photo scenario: a member may put a picture in the computer's inbox, and read nothing. */
+export function photoRules(): RuleSet {
+  photo ??= ruleSet({
+    version: 1,
+    rules: [
+      'capability("std:mesh.read")      <- role("member");',
+      'capability("std:presence.write") <- role("member");',
+      'capability("app:inbox.send")     <- role("member");',
+      'capability("std:mesh.admin")     <- role("admin");',
+      'role("member")                   <- role("admin");',
+    ],
+    policies: [
+      'allow if capability("std:mesh.read"), resource("/.well-known")' +
+        ' or capability("std:mesh.read"), resource($r), $r.starts_with("/.well-known/");',
+      'allow if capability("app:inbox.send"), resource("/inbox"), operation("POST");',
+      'allow if capability("std:mesh.admin"), resource("/admin")' +
+        ' or capability("std:mesh.admin"), resource($r), $r.starts_with("/admin/");',
+    ],
+  });
+  return photo;
+}

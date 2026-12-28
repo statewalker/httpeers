@@ -149,6 +149,17 @@ interface InviteRedeemResponse {
   roles: string[];
 }
 
+/** The hub answered an invitation with a refusal. `body` is its answer, which names the reason. */
+export class InvitationRefusedError extends Error {
+  constructor(
+    readonly status: number,
+    readonly body: string,
+  ) {
+    super(`join: invitation redemption failed (${status}): ${body}`);
+    this.name = "InvitationRefusedError";
+  }
+}
+
 /** Redeem `invitationId` against the hub -- `POST /.well-known/invite`, `../hub/endpoints.ts`'s bootstrap handler. No token exists yet: this call is proven by the transport handshake alone. */
 export async function redeemInvitation(
   peer: Peer,
@@ -165,9 +176,7 @@ export async function redeemInvitation(
   );
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new Error(
-      `join: invitation redemption failed (${res.status} ${res.statusText}): ${body}`,
-    );
+    throw new InvitationRefusedError(res.status, body);
   }
   return (await res.json()) as InviteRedeemResponse;
 }

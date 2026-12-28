@@ -184,6 +184,11 @@ export function mountJoinWidget(container: HTMLElement, options: JoinWidgetOptio
   else status.append(phaseText, " ", peer);
 
   const message = make("p", "hp-join-message");
+  // What went wrong underneath, for whoever diagnoses it: closed until asked for.
+  const detail = make("details", "hp-join-detail");
+  const detailText = make("code", "hp-join-detail-text");
+  detail.append(make("summary", "", "Technical details"), detailText);
+  detail.hidden = true;
   const error = make("p", "hp-join-error");
   error.setAttribute("role", "alert");
   error.hidden = true;
@@ -200,7 +205,7 @@ export function mountJoinWidget(container: HTMLElement, options: JoinWidgetOptio
   const input = make("textarea", "hp-join-input");
   input.id = `hp-join-input-${n}`;
   input.rows = 3;
-  input.placeholder = "a join link, a join blob, or an invitation id";
+  input.placeholder = "an invitation link or code";
   input.autocomplete = "off";
   input.spellcheck = false;
   const label = make("label", "hp-join-label", "Paste an invitation");
@@ -229,12 +234,12 @@ export function mountJoinWidget(container: HTMLElement, options: JoinWidgetOptio
     const menu = make("details", "hp-join-menu");
     const summary = make("summary", "hp-join-menu-toggle", "Mesh");
     const panel = make("div", "hp-join-menu-panel");
-    panel.append(message, error, controls);
+    panel.append(message, detail, error, controls);
     if (invitePanel != null) panel.append(invitePanel.element);
     menu.append(summary, panel);
     root.append(status, menu);
   } else {
-    root.append(status, message, error, form, controls);
+    root.append(status, message, detail, error, form, controls);
     if (invitePanel != null) root.append(invitePanel.element);
   }
   container.append(root);
@@ -309,6 +314,10 @@ export function mountJoinWidget(container: HTMLElement, options: JoinWidgetOptio
     message.textContent = said?.text ?? "";
     if (said == null) message.removeAttribute("role");
     else message.setAttribute("role", said.role);
+    const cause = phase != null && "detail" in phase ? phase.detail : undefined;
+    detail.hidden = cause == null;
+    detailText.textContent = cause ?? "";
+    if (cause == null) detail.open = false;
 
     const allowed = state?.controls ?? {
       join: false,
@@ -318,6 +327,7 @@ export function mountJoinWidget(container: HTMLElement, options: JoinWidgetOptio
     };
     disconnectButton.hidden = !allowed.disconnect;
     reconnectButton.hidden = !allowed.reconnect;
+    reconnectButton.textContent = phase?.kind === "failed" ? "Try again" : "Reconnect";
     // The session offers a reset in every settled phase, but with no identity
     // yet -- a first run -- there is nothing to forget, and "Leave this mesh"
     // on a page that never joined one would only confuse.

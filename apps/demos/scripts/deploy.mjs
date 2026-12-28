@@ -1,7 +1,7 @@
 /**
  * Publish the built pages to the static host.
  *
- *   node scripts/deploy.mjs --root <dir> [--only hub,images] [--dry-run]
+ *   node scripts/deploy.mjs --root <dir> [--only hub,images] [--create] [--dry-run]
  *
  * The target is one directory per DOMAIN, which is how the bucket is laid out:
  * `<root>/hub.httpeers.net/`, `<root>/images.httpeers.net/`, and so on. In this
@@ -12,9 +12,9 @@
  *
  * WHAT IT WILL NOT DO:
  *
- *   - create a domain directory. Every directory it writes to must already
- *     exist. A typo in a domain name would otherwise publish a page to a
- *     plausible-looking folder nobody serves, and the failure would be silent.
+ *   - create a domain directory unless told to (`--create`). A new directory is a
+ *     new public site, with no other step: the DNS record and the certificate
+ *     are wildcards. A wrong `--root` would otherwise look like a success.
  *   - touch a domain that is not in the table. `img.httpeers.net` and
  *     `test.httpeers.net` live in the same bucket and belong to something else.
  *   - delete anything outside `assets/`. The old deployment left a per-site
@@ -33,19 +33,22 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-/** Built page -> the domain that serves it. The only domains this script may write to. */
+/** Built page -> the domains that serve it; a scenario's guests have an origin of their own. The only domains this script may write to. */
 const SITES = {
-  hub: "hub.httpeers.net",
-  images: "images.httpeers.net",
-  app: "app.httpeers.net",
-  proxy: "proxy.httpeers.net",
+  hub: ["hub.httpeers.net"],
+  images: ["images.httpeers.net"],
+  app: ["app.httpeers.net"],
+  proxy: ["proxy.httpeers.net"],
+  photo: ["photo.httpeers.net", "photo-guest.httpeers.net"],
+  album: ["album.httpeers.net", "album-guest.httpeers.net"],
 };
 
 function parseArgs(argv) {
-  const args = { dryRun: false, only: null, root: null };
+  const args = { create: false, dryRun: false, only: null, root: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--dry-run") args.dryRun = true;
+    else if (a === "--create") args.create = true;
     else if (a === "--root") args.root = argv[++i];
     else if (a === "--only")
       args.only = argv[++i]
@@ -79,29 +82,25 @@ async function walk(dir, base = dir) {
   return out.sort();
 }
 
-async function deployPage(page, root, dryRun) {
+async function deployPage(page, domain, root, dryRun) {
   const from = join(here, "..", "dist", page);
-  const to = join(root, SITES[page]);
+  const to = join(root, domain);
 
   if (!(await exists(from)))
     throw new Error(`${page}: nothing built at ${from} -- run \`npm run build\` first`);
-  // Never created: see the header. An absent directory means the domain is not
-  // provisioned, or the name is wrong, and both should stop the deploy.
-  if (!(await exists(to)))
-    throw new Error(`${page}: no directory for ${SITES[page]} under ${root}`);
 
   const files = await walk(from);
   const index = files.find((f) => f === "index.html");
   if (index == null) throw new Error(`${page}: the build has no index.html`);
 
   const before = (await exists(join(to, "assets"))) ? await walk(join(to, "assets")) : [];
-  console.log(`\n${page} -> ${SITES[page]}`);
+  console.log(`\n${page} -> ${domain}`);
   console.log(`  ${files.length} file(s) in, ${before.length} stale asset(s) out`);
 
   if (dryRun) {
     for (const f of files) console.log(`    would write ${f}`);
     for (const f of before) console.log(`    would remove assets/${f}`);
-    return { page, written: 0, removed: 0 };
+    return { domain, written: 0, removed: 0 };
   }
 
   // Assets first: an emptied directory is briefly a page with no bundle, so
@@ -120,7 +119,7 @@ async function deployPage(page, root, dryRun) {
   await writeFile(join(to, "index.html"), await readFile(join(from, "index.html")));
   written++;
 
-  return { page, written, removed: before.length };
+  return { domain, written, removed: before.length };
 }
 
 const args = parseArgs(process.argv.slice(2));
@@ -134,10 +133,21 @@ console.log(
   `pages    : ${pages.join(", ")}${args.dryRun ? "  (DRY RUN -- nothing is written)" : ""}`,
 );
 
+// All of them before the first write: a scenario with only one of its two domains
+// in place would send its guests nowhere.
+const targets = pages.flatMap((page) => SITES[page].map((domain) => [page, domain]));
+for (const [page, domain] of targets) {
+  if (!args.create && !(await exists(join(args.root, domain))))
+    throw new Error(
+      `${page}: no directory for ${domain} under ${args.root}. Nothing was written; --create makes it, which puts the site online`,
+    );
+}
+
 const results = [];
-for (const page of pages) results.push(await deployPage(page, args.root, args.dryRun));
+for (const [page, domain] of targets)
+  results.push(await deployPage(page, domain, args.root, args.dryRun));
 
 console.log(
-  `\n${args.dryRun ? "would publish" : "published"}: ${results.map((r) => `${r.page} (${r.written} file(s))`).join(", ")}`,
+  `\n${args.dryRun ? "would publish" : "published"}: ${results.map((r) => `${r.domain} (${r.written} file(s))`).join(", ")}`,
 );
 if (!args.dryRun) console.log("verify with: node scripts/live-smoke.mjs");

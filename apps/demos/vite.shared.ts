@@ -7,6 +7,8 @@
  */
 
 import { join } from "node:path";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
 import type { Plugin, UserConfig } from "vite";
 
 /**
@@ -27,7 +29,8 @@ function dropUnreferencedAssets(): Plugin {
         file.type === "chunk" ? file.code : typeof file.source === "string" ? file.source : "",
       );
       for (const [name, file] of Object.entries(bundle)) {
-        if (file.type !== "asset" || name.endsWith(".html")) continue;
+        // The page links its stylesheet, and is written after this hook: not a stray.
+        if (file.type !== "asset" || /\.(html|css)$/.test(name)) continue;
         const base = name.slice(name.lastIndexOf("/") + 1);
         if (!texts.some((text) => text.includes(base))) delete bundle[name];
       }
@@ -57,5 +60,16 @@ export function demoConfig(page: string): UserConfig {
       // anywhere else: `mountEdge` registers the worker BY URL, and a hashed
       // filename would orphan the previous registration on every deploy.
     },
+  };
+}
+
+/** A scenario page: the same build (Vite 8 bundles with Rolldown), with React and Tailwind. */
+export function reactDemoConfig(page: string): UserConfig {
+  const base = demoConfig(page);
+  return {
+    ...base,
+    plugins: [react(), tailwindcss(), ...(base.plugins ?? [])],
+    // Open it as `localhost`: its guest link is `127.0.0.1`, a second origin on one machine.
+    server: { host: "127.0.0.1" },
   };
 }

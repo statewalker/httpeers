@@ -64,12 +64,16 @@ else showHint(`That QR code is not an invitation: ${result.text}`);
 
 ## Internals
 
-### It encodes the bare invitation, never a deep link
+### It encodes what it is given, and knows no link format
 
-The QR carries exactly the string the join field accepts. An invitation is not
-tied to a page: any page redeems any code, and the hub never learns which
-origin its guests used. A QR carrying `https://app.example/?join=…` would tie
-the two together.
+An invitation is not tied to a page: any page redeems any code. So the package
+takes a string and leaves the choice to the page that shows the code:
+
+- the **bare invitation** suits a hub that does not know which pages its guests
+  use, and needs a page that is already open to scan it;
+- a **link to a page** (`https://app.example/#join=…`) can also be scanned with a
+  phone's own camera app, which opens the page. A page that is already open
+  takes the invitation out of the link (`invitationFromQrText`).
 
 ### Error correction is M because the code is photographed off a screen
 

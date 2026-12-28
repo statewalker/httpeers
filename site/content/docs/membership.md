@@ -40,7 +40,8 @@ const svg = qrSvg(joinLink);               // a link carrying the invitation, as
 The invitation reaches the new member out of band: a link, a pasted text, or a QR code
 ([httpeers-qr](/docs/packages/httpeers-qr/)). When the hub is itself a browser tab, its peer id
 cannot be known in advance, so the page hands out a _join blob_: the hub's peer id, the relay
-addresses and a fresh invitation id, as one base64url string in a `?join=` link. The
+addresses and a fresh invitation id, as one base64url string in a link
+(`#join=`, or `?join=`: a fragment is not sent to the page's server). The
 [join widget](/docs/packages/httpeers-join/) takes a link, a blob or a bare id, or scans a QR
 code.
 

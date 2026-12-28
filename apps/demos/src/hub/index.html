@@ -15,7 +15,8 @@
   .muted { color: #52525b; }
   .warn { background: #fef3c7; padding: .8rem 1rem; border-radius: 6px; }
   .err { background: #fee2e2; padding: .8rem 1rem; border-radius: 6px; white-space: pre-wrap; }
-  #qr svg { width: 180px; height: 180px; }
+  #qr svg { width: min(260px, 100%); height: auto; }
+  select { font: inherit; padding: .35rem; max-width: 100%; }
 </style>
 
 <h1>httpeers · hub</h1>
@@ -39,12 +40,22 @@
 
 <h2>Invite someone</h2>
 <p>
-  <select id="mint-roles"><option value="member">member</option></select>
-  <button type="button" id="mint" disabled>Mint an invitation</button>
+  <label>They will
+    <select id="mint-page">
+      <option value="app">see what this group shares</option>
+      <option value="images">share their own pictures</option>
+      <option value="proxy">share an outside API</option>
+    </select>
+  </label>
+  <label>as
+    <select id="mint-roles"><option value="member">member</option></select>
+  </label>
+  <button type="button" id="mint" disabled>Create an invitation</button>
 </p>
 <div id="invitation" hidden>
-  <dl id="invitation-rows"></dl>
+  <p>Scan this with a phone's camera, or open the link on another device. It lets one person in, once.</p>
   <div id="qr"></div>
+  <dl id="invitation-rows"></dl>
 </div>
 
 <h2>Members</h2>
