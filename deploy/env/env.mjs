@@ -11,6 +11,8 @@
  *   node deploy/env/env.mjs write <environment.json> --secrets <file> --out <folder>
  *       every generated file into the folder: Caddyfile, edge.env, umami.env, llm.env,
  *       backup.env, github-variables.json, dns-names.txt
+ *   node deploy/env/env.mjs dns   <environment.json> --address <server's IPv4> --out <folder>
+ *       dnsconfig.js and creds.json for DNSControl; dns.sh runs it with them
  */
 import {
   chmodSync,
@@ -25,6 +27,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
   caddyfile,
+  DNS_CREDENTIALS,
+  dnsConfig,
   dnsNames,
   githubVariables,
   parseSecrets,
@@ -44,7 +48,7 @@ const load = (file) => {
 const usage = () =>
   read(fileURLToPath(import.meta.url))
     .split("\n")
-    .slice(1, 14)
+    .slice(1, 16)
     .map((l) => l.replace(/^ ?\/?\*+\/? ?/, ""))
     .join("\n");
 
@@ -57,6 +61,7 @@ function main(argv) {
       check: { type: "boolean" },
       secrets: { type: "string" },
       out: { type: "string" },
+      address: { type: "string" },
     },
   });
   const [command, file] = positionals;
@@ -83,6 +88,16 @@ function main(argv) {
       mkdirSync(path.dirname(target), { recursive: true });
       writeFileSync(target, caddyfile(env));
     }
+    return;
+  }
+  if (command === "dns" && file && values.out) {
+    const config = dnsConfig(load(file), values.address);
+    mkdirSync(values.out, { recursive: true });
+    writeFileSync(path.join(values.out, "dnsconfig.js"), config);
+    writeFileSync(
+      path.join(values.out, "creds.json"),
+      `${JSON.stringify(DNS_CREDENTIALS, null, 2)}\n`,
+    );
     return;
   }
   if (!["plan", "write"].includes(command) || !file || !values.out || !values.secrets) {

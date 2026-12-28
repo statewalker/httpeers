@@ -10,6 +10,7 @@ settings of each stack and the GitHub variables that send the sites there are ge
 | `example.json` | the same under other names; a test checks that none of ours is left |
 | `environment.mjs` | reads and checks the file, and generates everything (pure functions) |
 | `env.mjs` | the command |
+| `dns.sh` | previews and changes the DNS records, with [DNSControl](https://docs.dnscontrol.org) |
 
 ## Change something in production
 
@@ -46,15 +47,41 @@ the Caddyfile". Its steps matter: a file replaced with `mv` is not the one Caddy
 |---|---|
 | `edge.env`, `umami.env`, `llm.env`, `backup.env` | each stack's `.env`: `../server/bootstrap.sh --settings` puts them there |
 | `Caddyfile` | to look at. A server takes its own from the commit, by `ENVIRONMENT` in `edge.env`, so the environment's file must be in this folder on `main` |
-| `dns-names.txt` | the names that need an `A` record to the server |
+| `dns-names.txt` | the names that need an `A` record to the server; `dns.sh` makes them |
 | `github-variables.json` | variables of the GitHub organization, or of an environment to publish to both places (statewalker-ci's README, "Where sites are published") |
 
 Both commands name the settings that change, those that would be removed, the optional ones without
 a value, and the names in the secrets file that no stack knows. They never print a value.
 
 **Not covered yet:** names built into applications (the relay's address in the browser libraries,
-the session zone, the statistics host in a site's pages) and the DNS records themselves. They are the next tickets of
+the session zone, the statistics host in a site's pages). They are the next tickets of
 [statewalker-root#1117](https://github.com/statewalker/statewalker-root/issues/1117).
+
+## The DNS records
+
+```sh
+export GANDI_DNS_TOKEN=…        # a Gandi personal access token for every domain, allowed to manage DNS
+export CLOUDFLARE_DNS_TOKEN=…   # a Cloudflare API token with Zone:Read and DNS:Edit on the zones
+deploy/env/dns.sh preview deploy/env/production.json <server's address>
+deploy/env/dns.sh push    deploy/env/production.json <server's address>   # shows it, asks, does it
+```
+
+- **It adds and moves our own names, and removes nothing.** Mail, verifications and names that lead
+  elsewhere are not in the configuration, and `NO_PURGE` leaves them alone. So does the zone's list
+  of name servers.
+- **Read the records "not being deleted" in the preview.** They are what the zone holds beside our
+  names. An `A` or `AAAA` there that still has the old address stays behind in a move, such as the
+  bare `httpeers.net`, which no block of the Caddyfile serves. Delete or change it by hand.
+- **A name that is a `CNAME` today cannot become an `A` record this way**: delete the `CNAME` first.
+- **The first run on production adds names.** Those that only the `*` record answers today, such as
+  `relay`, get a record of their own.
+- **Before a move**, lower the zone's `ttl` to 300, push, and wait for the old one (an hour) to
+  pass: the way back is then minutes too.
+- The server's address is an argument and not in the file, because this repository is public.
+
+The `dns` workflow shows the preview from GitHub, when started by hand, once it has the two tokens
+and `SITES_SERVER_ADDRESS`. It cannot change a record. `dns.smoke-test.sh` runs the real DNSControl
+on zone files.
 
 ## The file
 
@@ -66,6 +93,7 @@ the session zone, the statistics host in a site's pages) and the DNS records the
 | `wildcards` | zones where every other name is a site; `token` is the DNS token's variable; `exactNames` says whether single names under it also use that token (`dns`) or are checked over HTTP (`http`) |
 | `sites` | sites with a name of their own. One under a wildcard needs no entry |
 | `redirects` | names that lead elsewhere; `{uri}` keeps the path; `paths` are tried first, in order |
+| `zones` | the DNS zones the names are in: which service holds each (`gandi` or `cloudflare`) and the records' `ttl` in seconds (`1` is Cloudflare's "automatic") |
 | `storage.bucket`, `paths`, `acmeEmail` | the bucket, the folders on the server, Let's Encrypt's contact |
 
 ## The Caddyfile
