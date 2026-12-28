@@ -205,7 +205,10 @@
     "apps/demos/README.md": "docs/apps/demos"
   },
   "check": "lib/check.ts",
-  "redirects": {},
+  "redirects": {
+    "/docs/packages/webrun-biscuit": "https://github.com/statewalker/webrun-capabilities/tree/main/packages/webrun-biscuit",
+    "/docs/packages/webrun-biscuit/": "https://github.com/statewalker/webrun-capabilities/tree/main/packages/webrun-biscuit"
+  },
   "analytics": {
     "websiteId": "79ad2d58-04ac-44b6-9137-83fa548eb76b"
   },
