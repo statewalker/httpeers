@@ -149,3 +149,14 @@ test("a value compose would expand is quoted; one it cannot hold is refused", ()
   assert.throws(() => envLine("A", "it's"));
   assert.throws(() => envLine("A", "a\nB=1"));
 });
+
+test("a commit carries a Caddyfile per environment, and each server names its own", () => {
+  const out = path.join(mkdtempSync(path.join(tmpdir(), "caddyfiles-")), "out");
+  const run = cli("caddyfiles", "--out", out);
+  assert.equal(run.status, 0, run.stderr);
+  for (const env of [production, example]) {
+    assert.equal(readFileSync(path.join(out, env.name, "Caddyfile"), "utf8"), caddyfile(env));
+    const { edge } = stackSettings(env, secrets).files;
+    assert.match(edge, new RegExp(`^ENVIRONMENT=${env.name}$`, "m"));
+  }
+});

@@ -1,0 +1,112 @@
+name: stacks
+
+# The server's setup and deploy scripts (deploy/server), and the stacks' own files: compose files
+# and Caddyfiles, published as an image so that a server takes them by commit.
+#
+# NOTHING IS DEPLOYED BY A MERGE. Run this workflow by hand and choose a stack to put main's files
+# on the server; `edge` can restart Caddy or the storage when their service changed.
+
+on:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "!deploy/llm-appliance/**"
+      - "deploy/llm-appliance/server/**"
+      - ".github/workflows/stacks.yml"
+  push:
+    branches: [main]
+    paths:
+      - "deploy/**"
+      - "!deploy/llm-appliance/**"
+      - "deploy/llm-appliance/server/**"
+      - ".github/workflows/stacks.yml"
+  workflow_dispatch:
+    inputs:
+      stack:
+        description: The stack to put on the server, from this commit of main
+        type: choice
+        required: true
+        options: [none, edge, umami, backup]
+        default: none
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Scripts
+        run: shellcheck -s dash -e SC1091 deploy/server/bootstrap.sh deploy/server/deploy.sh deploy/server/smoke-test.sh
+      - name: Prepare an empty machine, deploy every stack, refuse what cannot work
+        run: sudo env "PATH=$PATH" SMOKE_ON_THIS_MACHINE=1 deploy/server/smoke-test.sh
+
+  publish:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/httpeers-deploy
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=latest
+            type=sha,format=long
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: deploy
+          file: deploy/server/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  deploy:
+    needs: publish
+    if: github.event_name == 'workflow_dispatch' && inputs.stack != 'none'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions: {}
+    # One at a time, and never cut short: the script on the server finishes or goes back.
+    concurrency:
+      group: stacks-deploy
+      cancel-in-progress: false
+    steps:
+      # The same restricted key as relay.yml and sites.yml (deploy/server/README.md).
+      - name: Deploy this commit's files on the server
+        env:
+          SSH_KEY: ${{ secrets.EDGE_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          TARGET_HOST: ${{ secrets.DEPLOY_HOST }}
+          TARGET_USER: ${{ secrets.DEPLOY_USER }}
+          STACK: ${{ inputs.stack }}
+        run: |
+          set -euo pipefail
+          [ -n "$SSH_KEY" ] || { echo "::error::EDGE_DEPLOY_SSH_KEY is not set: deploy/server/README.md"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/edge_deploy
+          chmod 600 ~/.ssh/edge_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/edge_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 "$TARGET_USER@$TARGET_HOST" "deploy $STACK $GITHUB_SHA"

@@ -20,9 +20,9 @@ node deploy/env/env.mjs caddyfile --write
 node --test deploy/env/*.test.mjs
 ```
 
-Commit both files. A test fails when the Caddyfile is out of date. Nothing copies it to the server
-yet: follow `../README.md`, "After any change to the Caddyfile". Its steps matter: a file replaced
-with `mv` is not the one Caddy reads.
+Commit both files. A test fails when the Caddyfile is out of date. After the merge, run the `stacks`
+workflow with `edge` (`../server/README.md`), or by hand follow `../README.md`, "After any change to
+the Caddyfile". Its steps matter: a file replaced with `mv` is not the one Caddy reads.
 
 ## Make another environment
 
@@ -44,8 +44,8 @@ with `mv` is not the one Caddy reads.
 
 | Generated | Where it goes |
 |---|---|
-| `Caddyfile`, `edge.env` | beside `deploy/docker-compose.yml`, as `Caddyfile` and `.env` |
-| `umami.env`, `llm.env`, `backup.env` | each stack's `.env` |
+| `edge.env`, `umami.env`, `llm.env`, `backup.env` | each stack's `.env`: `../server/bootstrap.sh --settings` puts them there |
+| `Caddyfile` | to look at. A server takes its own from the commit, by `ENVIRONMENT` in `edge.env`, so the environment's file must be in this folder on `main` |
 | `dns-names.txt` | the names that need an `A` record to the server |
 | `github-variables.json` | variables of the GitHub organization, or of an environment to publish to both places (statewalker-ci's README, "Where sites are published") |
 
@@ -53,8 +53,7 @@ Both commands name the settings that change, those that would be removed, the op
 a value, and the names in the secrets file that no stack knows. They never print a value.
 
 **Not covered yet:** names built into applications (the relay's address in the browser libraries,
-the session zone, the statistics host in a site's pages), the DNS records themselves, and copying
-the result to a server. They are the next tickets of
+the session zone, the statistics host in a site's pages) and the DNS records themselves. They are the next tickets of
 [statewalker-root#1117](https://github.com/statewalker/statewalker-root/issues/1117).
 
 ## The file
