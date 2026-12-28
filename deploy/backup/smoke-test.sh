@@ -230,11 +230,12 @@ repos() { # <more repositories> <command>: the backup of the repositories alone
 repos "" once >"$T/out" 2>&1 || { cat "$T/out"; fail "backup of the repositories"; }
 packs() { compose exec -T backup sh -c 'cd /work/stage/repos && find . -name "*.pack" | sort | xargs md5sum'; }
 packs >"$T/packs"
-compose exec -T backup sh -ec 'cd /tmp/hub/owner/one; echo more >more; git add .; git -c user.name=t -c user.email=t@t commit -qm second'
+compose exec -T backup sh -ec 'cd /tmp/hub/owner/one; git branch -D other; git branch other/deeper; echo more >more; git add .; git -c user.name=t -c user.email=t@t commit -qm second'
 repos "" once >/dev/null 2>&1 || fail "a second run in the same week"
 packs | cmp - "$T/packs" || fail "the repositories were copied again within the week"
 compose exec -T backup rm /work/state/repos
 expect_failure "except the newest version of: owner/gone" repos file:///tmp/hub/owner/gone once
+if compose exec -T backup grep owner/one /work/repos-failed; then fail "a renamed branch stops the copy"; fi
 [ "$(packs | grep -cxFf "$T/packs")" = "$(wc -l <"$T/packs")" ] || fail "an older pack changed"
 [ "$(packs | wc -l)" -gt "$(wc -l <"$T/packs")" ] || fail "the new commit was not copied"
 repos "" verify >"$T/out" 2>&1 || { cat "$T/out"; fail "the repositories do not pass the check"; }
@@ -243,7 +244,7 @@ docker run --rm -v "$T:/t" --entrypoint sh "$IMAGE" -ec 'git config --global saf
   git clone -q /t/restored/repos/owner/one.git /tmp/one; cd /tmp/one
   [ "$(cat file more | tr "\n" " ")" = "one more " ]
   [ "$(git branch --show-current)" = trunk ]
-  git rev-parse -q --verify v1 >/dev/null; git rev-parse -q --verify origin/other >/dev/null
+  git rev-parse -q --verify v1 >/dev/null; git rev-parse -q --verify origin/other/deeper >/dev/null
   if grep -rq smoke-token /t/restored/repos; then echo "the token is in a copy"; exit 1; fi' || fail "a repository does not come back whole"
 ok "git repositories are copied weekly, a missing one is named, and git clones the copy"
 s3 purge live:live-sites/odd.example

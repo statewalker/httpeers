@@ -29,7 +29,8 @@ copy_repo() { # <address> <repository>
   fi
   # Left by a run that was killed. Only one runs at a time, so nobody holds them.
   find "$2" -name '*.lock' -delete
-  repo_git "$2" fetch --quiet --prune --atomic --no-write-fetch-head "$1" \
+  # Not --atomic: git then refuses, on every run, a branch `x` that became `x/y`.
+  repo_git "$2" fetch --quiet --prune --no-write-fetch-head "$1" \
     '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*' || return 1
   # The branch a clone starts on.
   main=$(repo_git "$2" ls-remote --symref "$1" HEAD | awk '$1 == "ref:" { print $2; exit }')
