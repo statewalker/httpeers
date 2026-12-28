@@ -45,7 +45,9 @@ export {
   JOIN_BLOB_PARAM,
   type JoinBlob,
   type JoinInput,
+  type JoinUrlOptions,
   joinUrl,
+  readJoinInputFromPage,
   readJoinInputFromSearch,
   readJoinInputFromText,
 } from "./join-blob.js";

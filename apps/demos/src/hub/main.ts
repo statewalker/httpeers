@@ -12,16 +12,12 @@
  * down and the hub never comes up — which is exactly when they need both.
  */
 
-import {
-  encodeJoinBlob,
-  joinUrl,
-  loadOrCreateIdentity,
-  peerIdOf,
-} from "@statewalker/httpeers-member";
+import { encodeJoinBlob, loadOrCreateIdentity, peerIdOf } from "@statewalker/httpeers-member";
 import { idbBytesBackend } from "@statewalker/httpeers-member/browser";
 import { qrSvg } from "@statewalker/httpeers-qr";
 import { createDemoSpa, SPA_ADVERTISEMENT } from "../shared/demo-spa.js";
 import { type HubHandle, type HubState, startHub } from "../shared/hub-runtime.js";
+import { type GuestPage, invitationLink } from "../shared/invitation-link.js";
 import { EDGE_KEY, meshRules } from "../shared/policy.js";
 import { needsPermissiveGater, readRelayAddrs } from "../shared/relay.js";
 import { createSearchEndpoint, fixtureUpstream, SEARCH_ADVERTISEMENT } from "../shared/search.js";
@@ -42,6 +38,7 @@ const stateEl = el("state");
 const errorEl = el("error");
 const mintButton = el<HTMLButtonElement>("mint");
 const mintRolesEl = el<HTMLSelectElement>("mint-roles");
+const mintPageEl = el<HTMLSelectElement>("mint-page");
 const membersEl = el("members");
 const adminStatusEl = el("admin-status");
 
@@ -91,18 +88,23 @@ function copyRow(label: string, value: string, href?: string): HTMLElement[] {
   return [dt, dd];
 }
 
-function renderInvitation(roles: string[], blob: string, link: string, expiresAt: number): void {
+function renderInvitation(
+  roles: string[],
+  blob: string,
+  link: string | null,
+  expiresAt: number,
+): void {
   const rows = el("invitation-rows");
   rows.replaceChildren(
+    ...(link == null ? [] : copyRow("link", link, link)),
     ...copyRow("roles", roles.join(", ")),
-    ...copyRow("link", link, link),
     ...copyRow("blob", blob),
     ...copyRow("expires", new Date(expiresAt).toLocaleTimeString()),
   );
-  // The QR carries the BLOB, not the link: a blob names its own mesh, which is
-  // what a hub-in-a-tab deployment needs -- there is no `httpeers.json`
-  // hubPeerId for a bare invitation id to refer to.
-  el("qr").innerHTML = qrSvg(blob);
+  // The QR carries the LINK, so that a phone's own camera app opens the page
+  // and joins. The pages' scanners take the invitation out of a link as well.
+  // The bare blob is for a hub that does not know its pages' addresses.
+  el("qr").innerHTML = qrSvg(link ?? blob);
   el("invitation").hidden = false;
 }
 
@@ -232,23 +234,19 @@ async function main(): Promise<void> {
         // itself -- 128 bits from the platform CSPRNG -- because whoever holds
         // one can become a member.
         const created = await handle.hub.invitations.create(roles, INVITATION_TTL_MS);
-        const blob = encodeJoinBlob({
+        const invitation = {
           invitationId: created.id,
           relayAddrs: [handle.relayAddr],
           hubPeerId: handle.peerId,
-        });
+        };
         renderInvitation(
           roles,
-          blob,
-          joinUrl(location.origin, {
-            invitationId: created.id,
-            relayAddrs: [handle.relayAddr],
-            hubPeerId: handle.peerId,
-          }),
+          encodeJoinBlob(invitation),
+          invitationLink(mintPageEl.value as GuestPage, new URL(location.href), invitation),
           created.expiresAt,
         );
       } catch (err) {
-        showError(`Could not mint an invitation: ${String(err)}`);
+        showError(`Could not create an invitation: ${String(err)}`);
       } finally {
         mintButton.disabled = false;
       }

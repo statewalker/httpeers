@@ -32,6 +32,7 @@ import { type JoinWidget, mountJoinWidget } from "@statewalker/httpeers-join";
 import type { PeerSession, SessionState } from "@statewalker/httpeers-member";
 import { createSession } from "@statewalker/httpeers-member/browser";
 import type { ImageInfo } from "../shared/images.js";
+import { dropSpentInvitation, followLaterInvitations } from "../shared/invitation-link.js";
 import { EDGE_KEY, meshRules } from "../shared/policy.js";
 import { needsPermissiveGater, readRelayAddrs } from "../shared/relay.js";
 import type { SearchResult } from "../shared/search.js";
@@ -259,6 +260,7 @@ function render(state: SessionState): void {
 
   // The join form, the phase and its message, and the session controls.
   joinWidget?.update(state);
+  if (state.phase.kind === "live") dropSpentInvitation();
 }
 
 async function main(): Promise<void> {
@@ -281,6 +283,7 @@ async function main(): Promise<void> {
   el<HTMLButtonElement>("do-search").addEventListener("click", () => void runSearch());
   el<HTMLButtonElement>("open-app").addEventListener("click", () => void openApp());
 
+  followLaterInvitations();
   await session.start();
 
   // The mesh view changes as peers come and go, and nothing pushes it: it

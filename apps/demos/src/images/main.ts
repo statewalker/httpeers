@@ -39,6 +39,7 @@ import { createSession } from "@statewalker/httpeers-member/browser";
 import type { FilesApi } from "@statewalker/webrun-files";
 import { MemFilesApi } from "@statewalker/webrun-files-mem";
 import { createImagesEndpoint, type ImageInfo, imagePath } from "../shared/images.js";
+import { dropSpentInvitation, followLaterInvitations } from "../shared/invitation-link.js";
 import { fileToImage } from "../shared/local-image.js";
 import { EDGE_KEY, meshRules } from "../shared/policy.js";
 import { needsPermissiveGater, readRelayAddrs } from "../shared/relay.js";
@@ -228,6 +229,7 @@ function render(state: SessionState): void {
 
   // The join form, the phase and its message, and the session controls.
   joinWidget?.update(state);
+  if (state.phase.kind === "live") dropSpentInvitation();
 }
 
 async function main(): Promise<void> {
@@ -279,6 +281,7 @@ async function main(): Promise<void> {
   });
 
   await renderGallery();
+  followLaterInvitations();
   await session.start();
 }
 
