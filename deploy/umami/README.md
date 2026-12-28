@@ -84,8 +84,9 @@ idle with an empty database.
    in the password manager. Until then anyone can log in.
 6. **One website per site.** Settings, Websites, Add: name and domain (`vcs.statewalker.com`,
    `httpeers.com`, `cellb.dev`, ...). Each gets the `data-website-id` its pages load.
-7. **Backups off the machine.** Add `UMAMI_BACKUP_DIR` (default `<DEPLOY_PATH>/umami/backups`) to
-   the server's own backup. A restore:
+7. **Backups off the machine.** The stack in `deploy/backup` dumps this database itself, once a
+   day, to another provider (`../backup/README.md`). The dumps here are the quick way back after a
+   mistake, from the server itself:
    ```sh
    docker compose exec -T umami-db pg_restore --clean --if-exists -U umami -d umami \
      /backups/umami-<time>.dump
@@ -102,7 +103,7 @@ the `stats.statewalker.com` block and reload Caddy, delete the DNS record.
 - **The database volume is external.** `docker compose down -v` removes the volumes a project owns;
   the visits recorded cannot be rebuilt, so the volume is created once by hand, as the relay's key
   and RustFS's data are.
-- **Dumps in a host directory, not a volume.** The server's backup reads files; a dump is written
+- **Dumps in a host directory, not a volume.** A person can copy them off by hand; a dump is written
   under a temporary name and renamed when complete, so a file named `umami-*.dump` is always whole.
 - **No telemetry, no update check** (`DISABLE_TELEMETRY`, `DISABLE_UPDATES`): the dashboard asks
   the vendor for nothing.

@@ -1,0 +1,105 @@
+#!/bin/sh
+# Brings a backup back, onto this server or onto a new one.
+#
+#   restore fetch <part>|all <dir>   the files of the newest snapshot, into <dir>; changes nothing else
+#   restore sites                    into the storage BACKUP_SITES_ENDPOINT names (any S3 service)
+#   restore umami | llm-db           into that stack's running database, replacing what it holds
+#   restore relay | caddy | llm-hub  into that volume or folder, which must be empty
+#
+#   --snapshot <id>   another snapshot than the newest (see `backup list`)
+#   --force           write where something already is
+#
+# NOTHING IS OVERWRITTEN WITHOUT --force: a storage that holds sites, a database that holds
+# tables, a key that exists. The relay's key above all: every client pins it.
+# The settings (part `config`) are only ever fetched: on a new environment they are read, not
+# copied, because addresses and names differ there.
+set -eu
+set -o pipefail
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+STAGE=$WORK/stage
+umask 077
+
+SNAPSHOT=latest FORCE="" ARGS=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+  --snapshot) SNAPSHOT=${2:?--snapshot needs an id}; shift 2 ;;
+  --force) FORCE=1; shift ;;
+  -*) err "unknown option $1"; exit 2 ;;
+  *) ARGS="$ARGS $1"; shift ;;
+  esac
+done
+# shellcheck disable=SC2086
+set -- $ARGS
+
+fetch() { # <part> <dir>
+  mkdir -p "$2"
+  if [ "$SNAPSHOT" = latest ]; then
+    restic restore --quiet --host "$HOST" --tag "$1" --target "$2" "latest:$STAGE/$1"
+  else
+    restic restore --quiet --target "$2" "$SNAPSHOT:$STAGE/$1"
+  fi
+  part_is_whole "$1" "$2"
+}
+
+refuse() { err "REFUSED: $1. Use --force to replace it."; exit 1; }
+
+into_folder() { # <part> <folder inside the snapshot> <target>
+  if [ -n "$(find "$3" -mindepth 1 2>/dev/null | head -n 1)" ]; then
+    [ -n "$FORCE" ] || refuse "$3 is not empty"
+    find "$3" -mindepth 1 -delete
+  fi
+  mkdir -p "$3"
+  cp -a "$TMP/$2/." "$3/"
+}
+
+into_database() { # <dump> <host> <user> <database>
+  tables=$(psql -h "$2" -U "$3" -d "$4" -Atc \
+    "select count(*) from information_schema.tables where table_schema = 'public'")
+  [ "$tables" = 0 ] || [ -n "$FORCE" ] || refuse "the database $4 already holds $tables tables"
+  # The whole schema goes first: --clean alone leaves tables a newer version added.
+  psql -q -v ON_ERROR_STOP=1 -h "$2" -U "$3" -d "$4" \
+    -c 'set client_min_messages = warning; drop schema public cascade; create schema public'
+  pg_restore --exit-on-error --no-owner --no-privileges -h "$2" -U "$3" -d "$4" "$1"
+}
+
+part=${1:-}
+if [ "$part" = fetch ]; then
+  [ $# -eq 3 ] || { err "restore fetch <part>|all <dir>"; exit 2; }
+  parts=$2
+  if [ "$2" = all ]; then parts=$PARTS; fi
+  for p in $parts; do fetch "$p" "$3/$p"; say "fetched $p into $3/$p"; done
+  exit 0
+fi
+
+TMP=$WORK/restore
+rm -rf "$TMP"
+trap 'rm -rf "$TMP"' EXIT
+case "$part" in
+sites)
+  live_remote
+  if [ -z "$FORCE" ] && [ -n "$(rclone lsf "live:$SITES_BUCKET" --max-depth 1 2>/dev/null | head -n 1)" ]; then
+    refuse "the bucket $SITES_BUCKET already holds sites"
+  fi
+  fetch sites "$TMP"
+  rclone mkdir "live:$SITES_BUCKET"
+  rclone sync "$TMP/bucket" "live:$SITES_BUCKET" --checksum --log-level NOTICE
+  rclone check "$TMP/bucket" "live:$SITES_BUCKET" --log-level NOTICE
+  ;;
+umami)
+  PGPASSWORD=${BACKUP_UMAMI_DB_PASSWORD:-$(env_value "$UMAMI/.env" UMAMI_DB_PASSWORD)}
+  export PGPASSWORD
+  fetch umami "$TMP"
+  into_database "$TMP/umami.dump" "$UMAMI_DB_HOST" "${BACKUP_UMAMI_DB_USER:-umami}" "${BACKUP_UMAMI_DB_NAME:-umami}"
+  ;;
+llm-db)
+  PGPASSWORD=${BACKUP_LLM_DB_PASSWORD:-$(env_value "$LLM/.env" POSTGRES_PASSWORD)}
+  export PGPASSWORD
+  fetch llm "$TMP"
+  into_database "$TMP/litellm.dump" "$LLM_DB_HOST" "${BACKUP_LLM_DB_USER:-litellm}" "${BACKUP_LLM_DB_NAME:-litellm}"
+  ;;
+llm-hub) fetch llm "$TMP" && into_folder llm hub "$LLM/data/hub" ;;
+relay) fetch relay "$TMP" && into_folder relay key /src/relay ;;
+caddy) fetch caddy "$TMP" && into_folder caddy data /src/caddy ;;
+*) sed -n '2,20p' "$0"; exit 2 ;;
+esac
+say "RESTORED: $part"

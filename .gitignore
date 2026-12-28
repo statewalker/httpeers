@@ -9,6 +9,8 @@ dist-ui/
 .env
 *.key
 data/
+# What `restore fetch` brings back: settings and keys in clear.
+deploy/backup/restored/
 
 # Publishing tools: the copied credential file and the runtime state they
 # create. `tools/publish/sites/` is a local mirror of the sites bucket -- it is
