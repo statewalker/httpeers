@@ -69,6 +69,31 @@
     { "name": "${main}", "dns": "cloudflare", "ttl": 1 },
     { "name": "${mainOrg}", "dns": "gandi", "ttl": 3600 }
   ],
+  "repositories": [
+    "https://github.com/statewalker/statewalker-shared",
+    "https://github.com/statewalker/webrun-views",
+    "https://github.com/statewalker/statewalker-fsm",
+    "https://github.com/statewalker/statewalker-db",
+    "https://github.com/statewalker/webrun-wire",
+    "https://github.com/statewalker/webrun-capabilities",
+    "https://github.com/statewalker/webrun-files",
+    "https://github.com/statewalker/statewalker-search",
+    "https://github.com/statewalker/webrun-sites",
+    "https://github.com/statewalker/webrun-sync",
+    "https://github.com/statewalker/httpeers",
+    "https://github.com/statewalker/webrun-vcs",
+    "https://github.com/statewalker/statewalker-knowledge",
+    "https://github.com/statewalker/cellb.dev",
+    "https://github.com/statewalker/statewalker-platform",
+    "https://github.com/statewalker/statewalker-ai",
+    "https://github.com/statewalker/statewalker-shell-react",
+    "https://github.com/statewalker/sandclaw",
+    "https://github.com/statewalker/statewalker-sandbox",
+    "https://github.com/statewalker/statewalker-shell-theia",
+    "https://github.com/statewalker/webrun-devtools",
+    "https://github.com/statewalker/statewalker-ci",
+    "https://github.com/statewalker/statewalker-root"
+  ],
   "storage": { "bucket": "sites" },
   "paths": { "edge": "/opt/httpeers", "llm": "/opt/httpeers-llm" }
 }

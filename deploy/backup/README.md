@@ -20,6 +20,7 @@ Each part is a snapshot of its own, so one that fails does not cost the others t
 | `relay` | the relay's key | every client pins the relay's peerId |
 | `caddy` | certificates and the ACME account | can be issued again, within Let's Encrypt's weekly limits |
 | `config` | each stack's `.env`, `images.env`, compose file and `Caddyfile` | secrets and settings; `LITELLM_SALT_KEY` opens LiteLLM's stored keys |
+| `repos` | the git repositories named in `BACKUP_REPOS`, weekly | if GitHub, or our account there, is lost |
 
 RustFS's own users and policies (the per-site keys) are not in it: the sites are copied over S3 so
 that they restore into any S3 service, and statewalker-root's `tools/site-keys.mjs` makes the keys again.
@@ -77,6 +78,21 @@ docker compose run --rm restore site <host> <version> --force            # publi
   file over 20 MB is stored whole each time it changes, to stay within the container's memory.
 - git keeps names and contents, not the files' dates.
 - A new server starts a history of its own. The old one stays in the old backup.
+
+## Copies of the git repositories
+
+With `BACKUP_REPOS` set (`deploy/env` writes it from the environment file), each repository named there
+is copied once a week: every branch and tag. A private one needs `BACKUP_REPOS_TOKEN`, which can only
+read. Issues, pull requests and releases are not in it.
+
+```sh
+docker compose run --rm restore fetch repos /restored
+git clone ./restored/repos/<owner>/<name>.git
+```
+
+A branch deleted or rewritten on GitHub is so in the next copy too; the older snapshots have it as it
+was. To copy now rather than in a week: `docker compose exec backup rm /work/state/repos`, then
+`backup once`.
 
 ## Look after it
 

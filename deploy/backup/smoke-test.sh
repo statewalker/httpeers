@@ -215,6 +215,37 @@ ok "every version of a site is kept, restored and opened by git; a day without a
 compose exec -T -e BACKUP_HOST=earlier -e BACKUP_PARTS=relay backup backup once >/dev/null 2>&1 || fail "backup of another host"
 expect_failure "NOT FETCHED: sites history" compose run --rm -T -e BACKUP_HOST=earlier restore fetch all /restored/earlier
 grep -q "fetched relay" "$T/out" || fail "a part that is missing cost the others"
+
+# ── 2c. Copies of git repositories, once a week ──
+# shellcheck disable=SC2016 # expanded inside the container
+compose exec -T backup sh -ec 'export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+  for r in one two; do
+    git init -q -b trunk /tmp/hub/owner/$r; cd /tmp/hub/owner/$r
+    echo $r >file; git add .; git commit -qm first; git tag v1; git branch other
+  done'
+repos() { # <more repositories> <command>: the backup of the repositories alone
+  compose exec -T -e BACKUP_PARTS=repos -e BACKUP_REPOS_TOKEN=smoke-token \
+    -e BACKUP_REPOS="file:///tmp/hub/owner/one file:///tmp/hub/owner/two $1" backup backup "$2"
+}
+repos "" once >"$T/out" 2>&1 || { cat "$T/out"; fail "backup of the repositories"; }
+packs() { compose exec -T backup sh -c 'cd /work/stage/repos && find . -name "*.pack" | sort | xargs md5sum'; }
+packs >"$T/packs"
+compose exec -T backup sh -ec 'cd /tmp/hub/owner/one; echo more >more; git add .; git -c user.name=t -c user.email=t@t commit -qm second'
+repos "" once >/dev/null 2>&1 || fail "a second run in the same week"
+packs | cmp - "$T/packs" || fail "the repositories were copied again within the week"
+compose exec -T backup rm /work/state/repos
+expect_failure "except the newest version of: owner/gone" repos file:///tmp/hub/owner/gone once
+[ "$(packs | grep -cxFf "$T/packs")" = "$(wc -l <"$T/packs")" ] || fail "an older pack changed"
+[ "$(packs | wc -l)" -gt "$(wc -l <"$T/packs")" ] || fail "the new commit was not copied"
+repos "" verify >"$T/out" 2>&1 || { cat "$T/out"; fail "the repositories do not pass the check"; }
+restore fetch repos /restored || fail "fetch the repositories"
+docker run --rm -v "$T:/t" --entrypoint sh "$IMAGE" -ec 'git config --global safe.directory "*"
+  git clone -q /t/restored/repos/owner/one.git /tmp/one; cd /tmp/one
+  [ "$(cat file more | tr "\n" " ")" = "one more " ]
+  [ "$(git branch --show-current)" = trunk ]
+  git rev-parse -q --verify v1 >/dev/null; git rev-parse -q --verify origin/other >/dev/null
+  if grep -rq smoke-token /t/restored/repos; then echo "the token is in a copy"; exit 1; fi' || fail "a repository does not come back whole"
+ok "git repositories are copied weekly, a missing one is named, and git clones the copy"
 s3 purge live:live-sites/odd.example
 s3 purge live:live-sites/pr-7-odd.example
 rm -rf "$T/s3/odd.example"

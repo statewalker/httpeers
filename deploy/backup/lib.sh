@@ -1,8 +1,8 @@
 # Shared by backup.sh and restore.sh. Sourced, not run.
 
 # What is backed up, each part a restic snapshot of its own (tag = the part's name).
-ALL_PARTS="sites history umami llm relay caddy config"
-PARTS=${BACKUP_PARTS:-$ALL_PARTS}
+ALL_PARTS="sites history umami llm relay caddy config repos"
+PARTS=${BACKUP_PARTS:-sites history umami llm relay caddy config${BACKUP_REPOS:+ repos}}
 HOST=${BACKUP_HOST:-server}
 WORK=${BACKUP_WORK:-/work}
 EDGE=${BACKUP_EDGE_SRC:-/src/edge}
@@ -68,6 +68,7 @@ part_is_whole() { # <part> <dir>
   case "$1" in
   sites) [ -n "$(find "$2/bucket" -type f 2>/dev/null | head -n 1)" ] || { err "sites: no file"; return 1; } ;;
   history) [ -n "$(find "$2" -name '*.bundle' 2>/dev/null | head -n 1)" ] || { err "history: no bundle"; return 1; } ;;
+  repos) [ -n "$(find "$2" -name '*.pack' 2>/dev/null | head -n 1)" ] || { err "repos: no repository"; return 1; } ;;
   umami) dump_holds "$2/umami.dump" website ;;
   llm) dump_holds "$2/litellm.dump" LiteLLM_VerificationToken && need "the hub's key" "$(find "$2/hub" -name hub.key -size +0c 2>/dev/null)" ;;
   relay) need "the relay's key" "$(find "$2/key" -name relay.key -size +0c 2>/dev/null | head -n 1)" ;;

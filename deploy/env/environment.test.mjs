@@ -56,6 +56,7 @@ test("changing one domain changes it everywhere it is generated", () => {
   for (const [key, name] of Object.entries(production.domains)) {
     assert.ok(everything(production).includes(name), name);
     const env = readEnvironment(changed((raw) => (raw.domains[key] = "renamed.test")));
+    env.repositories = []; // GitHub's names, one of which is also a domain
     // `statewalker.com` is not left inside a longer name either.
     assert.ok(!everything(env).includes(name), `${name} is still there`);
   }
@@ -85,6 +86,7 @@ test("a mistake in the file is named", () => {
     [(r) => (r.domains.main = "not a host"), /domains\.main: not a host name/],
     [(r) => r.sites.push("x.${nowhere}"), /\$\{nowhere\}: no such name/],
     [(r) => r.sites.push("${cellb}"), /cellb\.dev is used twice/],
+    [(r) => r.repositories.push("https://x.test/a b"), /repositories: not one/],
     [(r) => delete r.services.stats, /services\.stats/],
     [(r) => (r.redirects[0].to = "https://x.test } import evil"), /not an address/],
     [(r) => (r.wildcards = r.wildcards.slice(1)), /p\.httpeers\.net: under no wildcard/],
@@ -142,6 +144,10 @@ test("two zones may share one DNS token", () => {
 test("each environment's backups carry its own name", () => {
   assert.match(stackSettings(production, secrets).files.backup, /^BACKUP_HOST=production$/m);
   assert.match(stackSettings(example, secrets).files.backup, /^BACKUP_HOST=example$/m);
+  assert.match(
+    stackSettings(example, secrets).files.backup,
+    /^BACKUP_REPOS=https:\/\/github\.com\/example\/site$/m,
+  );
 });
 
 test("a value compose would expand is quoted; one it cannot hold is refused", () => {

@@ -101,6 +101,7 @@
     { "name": "${main}", "dns": "cloudflare", "ttl": 1 },
     { "name": "${mainOrg}", "dns": "gandi", "ttl": 3600 }
   ],
+  "repositories": ["https://github.com/example/site"],
   "storage": {
     "bucket": "web"
   },
