@@ -12,7 +12,7 @@ FROM postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5
 RUN apk add --no-cache git
 COPY --from=restic /usr/bin/restic /usr/local/bin/restic
 COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
-COPY lib.sh history.sh backup.sh restore.sh /usr/local/lib/backup/
+COPY lib.sh history.sh repos.sh backup.sh restore.sh /usr/local/lib/backup/
 RUN chmod 755 /usr/local/lib/backup/*.sh \
   && ln -s /usr/local/lib/backup/backup.sh /usr/local/bin/backup \
   && ln -s /usr/local/lib/backup/restore.sh /usr/local/bin/restore

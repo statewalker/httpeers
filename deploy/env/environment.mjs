@@ -44,7 +44,7 @@ export const SECRETS = {
       "AWS_ACCESS_KEY_ID",
       "AWS_SECRET_ACCESS_KEY",
     ],
-    optional: ["AWS_DEFAULT_REGION", "BACKUP_PING_URL"],
+    optional: ["AWS_DEFAULT_REGION", "BACKUP_PING_URL", "BACKUP_REPOS_TOKEN"],
   },
 };
 
@@ -73,6 +73,7 @@ export function readEnvironment(text) {
     sites: [],
     redirects: [],
     zones: [],
+    repositories: [],
     ...fill(raw),
     domains,
   };
@@ -120,6 +121,10 @@ export function readEnvironment(text) {
   if (!/^[^\s@]+@[^\s@]+$/.test(env.acmeEmail ?? "")) problems.push("acmeEmail: not an address");
   if (!/^[a-z0-9][a-z0-9.-]+$/.test(env.storage?.bucket ?? "")) problems.push("storage.bucket");
 
+  for (const url of env.repositories) {
+    if (!/^https:\/\/[\w.-]+(\/[\w.-]+)+$/.test(url))
+      problems.push(`repositories: not one: ${url}`);
+  }
   for (const z of env.zones) {
     host(z.name, "zones");
     if (!DNS_SERVICES.includes(z.dns)) {
@@ -332,6 +337,7 @@ export function stackSettings(env, secrets) {
       BACKUP_EDGE_DIR: env.paths.edge,
       BACKUP_UMAMI_DIR: `${env.paths.edge}/umami`,
       BACKUP_LLM_DIR: env.paths.llm,
+      BACKUP_REPOS: env.repositories.join(" "),
     },
   };
   const files = {};

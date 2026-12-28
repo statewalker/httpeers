@@ -15,6 +15,7 @@ set -eu
 set -o pipefail
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
 . "$(dirname "$(readlink -f "$0")")/history.sh"
+. "$(dirname "$(readlink -f "$0")")/repos.sh"
 
 INTERVAL=${BACKUP_INTERVAL_SECONDS:-86400}
 RETRY=${BACKUP_RETRY_SECONDS:-3600}
@@ -112,7 +113,8 @@ copy_config() {
   if [ -L "$LLM/current" ]; then readlink "$LLM/current" >"$1/llm/current"; fi
 }
 
-kept() { [ "$1" = sites ] || [ "$1" = history ]; }
+# Kept between runs, so that the next one moves only what changed.
+kept() { case "$1" in sites | history | repos) ;; *) return 1 ;; esac; }
 
 store() { # <part>
   local dir="$STAGE/$1"
@@ -121,11 +123,11 @@ store() { # <part>
   "copy_$1" "$dir" || return 1
   part_is_whole "$1" "$dir" || return 1
   restic backup --quiet --host "$HOST" --tag "$1" "$dir" || return 1
-  if [ "$1" = history ] && [ -s "$WORK/history-failed" ]; then
-    err "history: stored, except the newest version of: $(tr '\n' ' ' <"$WORK/history-failed")"
+  if { [ "$1" = history ] || [ "$1" = repos ]; } && [ -s "$WORK/$1-failed" ]; then
+    err "$1: stored, except the newest version of: $(tr '\n' ' ' <"$WORK/$1-failed")"
     return 1
   fi
-  # The copies hold secrets and are not needed any more; the sites and their history are public.
+  # Copies that hold secrets are not left behind. The kept ones have none of the server's own.
   kept "$1" || rm -rf "$dir"
 }
 
@@ -148,10 +150,12 @@ once() {
   restic unlock --quiet || true # stale locks only: those of a run that was killed
   SITES_COPIED=""
   for part in $PARTS; do
+    if [ "$part" = repos ] && [ "$(since repos)" -lt "$REPOS_EVERY" ]; then continue; fi
     # In a child, so that no failure and no variable of one part reaches the next.
     if (store "$part"); then
       say "ok: $part"
       if [ "$part" = sites ]; then SITES_COPIED=1; fi
+      if [ "$part" = repos ]; then now >"$STATE/repos"; fi
     else
       failed="$failed $part"
       kept "$part" || rm -rf "${STAGE:?}/$part"
@@ -185,7 +189,8 @@ verify() {
   for part in $PARTS; do
     if restic restore --quiet --host "$HOST" --tag "$part" --target "$out/$part" "latest:$STAGE/$part" &&
       part_is_whole "$part" "$out/$part" &&
-      { [ "$part" != history ] || history_opens "$out/$part"; }; then say "restored: $part"; else bad="$bad $part"; fi
+      { [ "$part" != history ] || history_opens "$out/$part"; } &&
+      { [ "$part" != repos ] || repos_open "$out/$part"; }; then say "restored: $part"; else bad="$bad $part"; fi
     rm -rf "${out:?}/$part"
   done
   if [ -n "$bad" ]; then

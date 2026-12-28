@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Scripts
-        run: shellcheck -s dash -e SC3040 -x -P deploy/backup deploy/backup/backup.sh deploy/backup/restore.sh deploy/backup/history.sh && shellcheck deploy/backup/smoke-test.sh
+        run: shellcheck -s dash -e SC3040 -x -P deploy/backup deploy/backup/backup.sh deploy/backup/restore.sh deploy/backup/history.sh deploy/backup/repos.sh && shellcheck deploy/backup/smoke-test.sh
       - name: Back up, wipe, restore, compare
         run: deploy/backup/smoke-test.sh
 
