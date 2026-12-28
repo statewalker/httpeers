@@ -71,7 +71,10 @@ function main(argv) {
   }
 
   const env = load(file);
-  const { files, missing } = stackSettings(env, parseSecrets(read(values.secrets)));
+  const { files, missing, without, unused } = stackSettings(
+    env,
+    parseSecrets(read(values.secrets)),
+  );
   const generated = {
     Caddyfile: caddyfile(env),
     ...Object.fromEntries(Object.entries(files).map(([stack, text]) => [`${stack}.env`, text])),
@@ -92,6 +95,10 @@ function main(argv) {
       }
       for (const key of Object.keys(old)) console.log(`            ${key} would be REMOVED`);
     }
+  }
+  if (without.length > 0) console.log(`optional, without a value: ${without.join(", ")}`);
+  if (unused.length > 0) {
+    console.log(`in ${values.secrets} but NOT WRITTEN, no stack knows them: ${unused.join(", ")}`);
   }
   if (missing.length > 0) {
     throw new Error(`no value in ${values.secrets} for:\n  ${missing.join("\n  ")}`);

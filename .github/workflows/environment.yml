@@ -34,7 +34,7 @@ jobs:
           set -euo pipefail
           for name in GANDI_BEARER_TOKEN GANDI_CELLB_BEARER_TOKEN S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY \
             UMAMI_DB_PASSWORD UMAMI_APP_SECRET LITELLM_MASTER_KEY LITELLM_SALT_KEY POSTGRES_PASSWORD \
-            UI_USERNAME UI_PASSWORD ADMIN_USER ADMIN_PASSWORD ADMIN_HTPASSWD HUB_DOOR_SECRET \
+            UI_USERNAME UI_PASSWORD ADMIN_USER ADMIN_PASSWORD ADMIN_HTPASSWD HUB_DOOR_SECRET OPENROUTER_API_KEY \
             RESTIC_REPOSITORY RESTIC_PASSWORD AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
             echo "$name=test"
           done >"$RUNNER_TEMP/secrets"
@@ -45,3 +45,12 @@ jobs:
               ghcr.io/statewalker/httpeers-ingress:latest \
               caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           done
+      - name: Every stack starts with the settings written for it
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/production"
+          config() { docker compose --env-file "$out/$1.env" "${@:2}" config --quiet; }
+          config edge -f deploy/docker-compose.yml
+          config umami -f deploy/umami/compose.yml
+          (cd deploy/llm-appliance && config llm -f compose.yml -f compose.server.yml)
+          BACKUP_ENV_FILE="$out/backup.env" config backup -f deploy/backup/compose.yml

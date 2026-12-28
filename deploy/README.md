@@ -234,7 +234,7 @@ no container restart either:
 
 ```sh
 # validate the new file against the running image, BEFORE it replaces the live one
-docker run --rm -e GANDI_BEARER_TOKEN=x -e ACME_EMAIL=x@example.com \
+docker run --rm -e GANDI_BEARER_TOKEN=x -e GANDI_CELLB_BEARER_TOKEN=x -e ACME_EMAIL=x@example.com \
   -v "$PWD/Caddyfile.new:/etc/caddy/Caddyfile:ro" \
   ghcr.io/statewalker/httpeers-ingress:latest caddy validate --config /etc/caddy/Caddyfile
 cp -p Caddyfile Caddyfile.bak.$(date +%Y%m%d)

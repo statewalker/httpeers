@@ -115,7 +115,7 @@ test("a missing secret is named, and its value is never printed", () => {
   assert.equal(written.status, 0, written.stderr);
   assert.equal(statSync(path.join(out, "edge.env")).mode & 0o777, 0o600);
 
-  save({ ...secrets, S3_SECRET_ACCESS_KEY: "another" });
+  save({ ...secrets, S3_SECRET_ACCESS_KEY: "another", BACKUP_PING_URL: "", SITES_CACHE_TTL_MS: 1 });
   writeFileSync(
     path.join(out, "umami.env"),
     `${readFileSync(path.join(out, "umami.env"))}EXTRA=1\n`,
@@ -125,9 +125,22 @@ test("a missing secret is named, and its value is never printed", () => {
   assert.match(plan.stdout, /changed +edge\.env\n +S3_SECRET_ACCESS_KEY\n/);
   assert.match(plan.stdout, /unchanged +Caddyfile/);
   assert.match(plan.stdout, /EXTRA would be REMOVED/);
+  assert.match(plan.stdout, /without a value: backup: BACKUP_PING_URL/);
+  assert.match(plan.stdout, /NOT WRITTEN, no stack knows them: SITES_CACHE_TTL_MS/);
   for (const run of [missing, written, plan]) {
     assert.doesNotMatch(run.stdout + run.stderr, /\$2y\$|another/);
   }
+});
+
+test("two zones may share one DNS token", () => {
+  const env = readEnvironment(changed((r) => (r.wildcards[1].token = r.wildcards[0].token)));
+  assert.equal(caddyfile(env).match(/^\(dns_gandi_bearer_token\)/gm).length, 1);
+  assert.match(stackSettings(env, secrets).files.edge, /^GANDI_CELLB_BEARER_TOKEN=unused$/m);
+});
+
+test("each environment's backups carry its own name", () => {
+  assert.match(stackSettings(production, secrets).files.backup, /^BACKUP_HOST=production$/m);
+  assert.match(stackSettings(example, secrets).files.backup, /^BACKUP_HOST=example$/m);
 });
 
 test("a value compose would expand is quoted; one it cannot hold is refused", () => {

@@ -28,8 +28,9 @@ export const SECRETS = {
       "ADMIN_PASSWORD",
       "ADMIN_HTPASSWD",
       "HUB_DOOR_SECRET",
+      "OPENROUTER_API_KEY",
     ],
-    optional: ["OPENROUTER_API_KEY"],
+    optional: [],
   },
   backup: {
     required: [
@@ -160,7 +161,8 @@ export function caddyfile(env) {
     "# Why each part is as it is: deploy/env/README.md.",
     block([], ["email {$ACME_EMAIL}"]).trimStart(),
   ];
-  for (const w of env.wildcards) {
+  // Two zones may share a token, but Caddy refuses a snippet defined twice.
+  for (const w of new Map(env.wildcards.map((w) => [w.token, w])).values()) {
     out.push(
       block(`(${snippet(w)})`, [
         "tls {",
@@ -233,8 +235,8 @@ export function envLine(name, value) {
 }
 
 /**
- * The .env of each stack. `secrets` is a record of values; the names of the missing ones are
- * returned, never a value.
+ * The .env of each stack. `secrets` is a record of values. Names are returned with it, never a
+ * value: the `missing` ones, the optional ones `without` a value, and those no stack knows, `unused`.
  */
 export function stackSettings(env, secrets) {
   const used = env.wildcards.map((w) => w.token);
@@ -254,6 +256,8 @@ export function stackSettings(env, secrets) {
       HUB_JOIN_PAGE_URL: `https://${env.services.chat}/mesh.html`,
     },
     backup: {
+      // The name its snapshots carry: two servers under one name would replace each other's.
+      BACKUP_HOST: env.name,
       BACKUP_EDGE_DIR: env.paths.edge,
       BACKUP_UMAMI_DIR: `${env.paths.edge}/umami`,
       BACKUP_LLM_DIR: env.paths.llm,
@@ -261,16 +265,21 @@ export function stackSettings(env, secrets) {
   };
   const files = {};
   const missing = [];
+  const without = [];
+  const known = new Set(TOKENS);
   for (const [stack, { required, optional }] of Object.entries(SECRETS)) {
     const needed = stack === "edge" ? [...used, ...required] : required;
     const lines = Object.entries(publicSettings[stack]).map(([k, v]) => envLine(k, v));
     for (const name of [...new Set([...needed, ...optional])]) {
+      known.add(name);
       if (secrets[name]) lines.push(envLine(name, secrets[name]));
       else if (needed.includes(name)) missing.push(`${stack}: ${name}`);
+      else without.push(`${stack}: ${name}`);
     }
     files[stack] = `${lines.join("\n")}\n`;
   }
-  return { files, missing };
+  const unused = Object.keys(secrets).filter((name) => !known.has(name));
+  return { files, missing, without, unused };
 }
 
 /**

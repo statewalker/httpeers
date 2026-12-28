@@ -21,7 +21,8 @@ node --test deploy/env/*.test.mjs
 ```
 
 Commit both files. A test fails when the Caddyfile is out of date. Nothing copies it to the server
-yet: that is still done by hand (`../server/README.md`).
+yet: follow `../README.md`, "After any change to the Caddyfile". Its steps matter: a file replaced
+with `mv` is not the one Caddy reads.
 
 ## Make another environment
 
@@ -30,8 +31,11 @@ yet: that is still done by hand (`../server/README.md`).
    host and the chat page all follow. Then the bucket and the folders, when they differ.
 2. Put the secrets in a file outside the repository, one `NAME=value` per line. The command names
    those that are missing. Those of an existing deployment are in its backup
-   (`../backup/README.md`, `restore fetch config`).
-3. See what comes out, then write it:
+   (`../backup/README.md`, `restore fetch config`). **Give it a backup storage and password of its
+   own** (`RESTIC_REPOSITORY`, `RESTIC_PASSWORD` and the key), not the other deployment's.
+3. See what comes out, then write it. **Where the stacks already run**, first copy each live `.env`
+   into the output folder as `edge.env`, `umami.env`, `llm.env` and `backup.env`: `plan` then says
+   what would change, and which settings made by hand there would be lost.
 
    ```sh
    node deploy/env/env.mjs plan  my.json --secrets ~/my-secrets --out ~/my-environment
@@ -45,8 +49,8 @@ yet: that is still done by hand (`../server/README.md`).
 | `dns-names.txt` | the names that need an `A` record to the server |
 | `github-variables.json` | variables of the GitHub organization, or of an environment to publish to both places (statewalker-ci's README, "Where sites are published") |
 
-`plan` lists the settings that change by name, never by value, and those of an existing `.env` that
-would be removed because the environment does not know them.
+Both commands name the settings that change, those that would be removed, the optional ones without
+a value, and the names in the secrets file that no stack knows. They never print a value.
 
 **Not covered yet:** names built into applications (the relay's address in the browser libraries,
 the session zone, the statistics host in a site's pages), the DNS records themselves, and copying
