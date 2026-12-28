@@ -78,24 +78,14 @@ docker compose run --rm restore <part> --snapshot <id>
 
 `./restored` holds secrets in clear: delete it when you are done.
 
-**On a new server**, in this order. Until the old server stops, two hubs or relays with one
-identity must not both be online.
-
-1. Install Docker, and create the folders, external volumes and networks the stacks name.
-2. In a folder with `compose.yml` and an `.env` holding the destination, its key and
-   `RESTIC_PASSWORD`, and the old server's `BACKUP_HOST`, run `restore fetch config /restored`. Put the stacks' settings back from
-   `./restored/config`, with the new names and addresses where they differ.
-3. Stop the relay and the hub if they run, then `restore relay`, `restore caddy` and
-   `restore llm-hub`.
-4. Start only the storage and the two databases, then `restore sites`, `restore umami` and
-   `restore llm-db`. If a stack already filled its database on start, stop the application and add
-   `--force`.
-5. Start everything, and make the sites' keys again with `site-keys.mjs`.
+**A whole server** comes back with one command, `deploy/server/restore.sh`
+(`../server/README.md`, "Bring a deployment back").
 
 **Into another S3 service:** set `BACKUP_SITES_ENDPOINT`, `BACKUP_SITES_BUCKET`,
 `BACKUP_SITES_ACCESS_KEY_ID` and `BACKUP_SITES_SECRET_ACCESS_KEY` in `.env`, then `restore sites`.
-A site's folder in the bucket is its host name. **Under other domain names**, rename the folders
-after the restore, and change the names in the stacks' settings and in Umami's website list.
+A site's folder in the bucket is its host name. **Under other domain names**, add
+`--rename old.example=new.example` for each domain to `restore sites`, and change the names in Umami's
+website list.
 
 ## Test
 

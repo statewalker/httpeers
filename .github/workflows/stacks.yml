@@ -41,12 +41,25 @@ jobs:
         with:
           node-version: "24"
       - name: Scripts
-        run: shellcheck -s dash -e SC1091 deploy/server/bootstrap.sh deploy/server/deploy.sh deploy/server/smoke-test.sh
+        run: shellcheck -s dash -e SC1091 deploy/server/bootstrap.sh deploy/server/deploy.sh deploy/server/restore.sh deploy/server/smoke-test.sh deploy/server/restore-drill.sh
       - name: Prepare an empty machine, deploy every stack, refuse what cannot work
         run: sudo env "PATH=$PATH" SMOKE_ON_THIS_MACHINE=1 deploy/server/smoke-test.sh
 
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Lose a server, bring it back under other names
+        run: sudo env "PATH=$PATH" SMOKE_ON_THIS_MACHINE=1 deploy/server/restore-drill.sh
+
   publish:
-    needs: test
+    needs: [test, restore]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

@@ -94,6 +94,12 @@ for volume in httpeers_relay_key httpeers_rustfs_data httpeers_umami_db; do
   }
 done
 
+# The edge stack's own volume, made here only so that certificates can be restored into it before
+# the first start. With the labels compose gives it, or compose would warn about it.
+docker volume inspect httpeers_caddy_data >/dev/null 2>&1 || docker volume create \
+  --label com.docker.compose.project=httpeers --label com.docker.compose.volume=caddy_data \
+  httpeers_caddy_data >/dev/null
+
 # By rename: a running deploy keeps reading the script it started with.
 put_script() { # <from> <to>
   install -o "$DEPLOY_USER" -g "$group" -m 755 "$1" "$2.new"

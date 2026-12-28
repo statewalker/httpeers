@@ -201,11 +201,13 @@ cat >>"$T/backup.env" <<ENV
 BACKUP_SITES_ENDPOINT=http://s3-new:9000
 BACKUP_SITES_BUCKET=renamed-sites
 ENV
-restore sites --snapshot "$sites_snapshot" || fail "restore sites"
+restore sites --snapshot "$sites_snapshot" --rename other.example=wrong.test --rename example=example.test || fail "restore sites"
 restore umami --force || fail "restore umami"
 for part in llm-db llm-hub relay caddy; do restore $part || fail "restore $part"; done
 restore fetch config /restored || fail "fetch config"
 
+mv "$T/s3/site.example" "$T/s3/site.example.test"
+mv "$T/s3/other.example" "$T/s3/wrong.test"
 s3 check --download /s3 new:renamed-sites || fail "the sites differ"
 [ "$(echo 'select string_agg(name, $$,$$ order by id) from website' | sql umami)" = one,two ] || fail "Umami's data differs"
 [ "$(echo "select count(*) from information_schema.tables where table_name = 'newer'" | sql umami)" = 0 ] || fail "--force left a newer table"
@@ -220,5 +222,5 @@ docker run --rm -v "$P-relay:/r" -v "$P-caddy:/c" -v "$T:/t" --entrypoint sh "$P
   cmp /t/edge/Caddyfile /t/restored/config/edge/Caddyfile
   [ "$(cat /t/restored/config/llm/current)" = releases/abc ]
   [ ! -e /t/restored/config/edge/data.bin ]' || fail "keys, certificates or settings differ"
-ok "every part restored and compared, the sites on another service and bucket"
+ok "every part restored and compared, the sites on another service, bucket and names"
 echo "SMOKE OK"
