@@ -98,7 +98,11 @@ if [ "$part" = fetch ]; then
   [ $# -eq 3 ] || { err "restore fetch <part>|all <dir>"; exit 2; }
   parts=$2
   if [ "$2" = all ]; then parts=$PARTS; fi
-  for p in $parts; do fetch "$p" "$3/$p"; say "fetched $p into $3/$p"; done
+  missing=""
+  for p in $parts; do
+    if fetch "$p" "$3/$p"; then say "fetched $p into $3/$p"; else missing="$missing $p"; fi
+  done
+  [ -z "$missing" ] || { err "NOT FETCHED:$missing"; exit 1; }
   exit 0
 fi
 

@@ -186,7 +186,23 @@ restore site site.example "$first" --force || fail "restore a version into the s
 s3 cat live:live-sites/site.example/index.html | grep -q "<h1>site</h1>" || fail "the earlier version is not published"
 [ -n "$(s3 lsf live:live-sites/other.example)" ] || fail "restoring one site touched another"
 rm -f "$T/bundles"
+# A run that was killed leaves its locks, or a damaged repository; a site git cannot take.
+compose exec -T backup sh -c 'touch /work/history/site.example.git/index.lock; echo broken >/work/history/odd.example.git/HEAD'
+s3 copyto /s3/odd.example/crlf.txt live:live-sites/odd.example/more.txt
+s3 copyto /s3/odd.example/crlf.txt live:live-sites/git.example/a/.git/HEAD
+s3 copyto /s3/odd.example/crlf.txt "live:live-sites/odd.example/git~1"
+backup once >"$T/out" 2>&1 || { cat "$T/out"; fail "backup after a killed run"; }
+grep -q "git.example is LEFT OUT" "$T/out" || fail "a site with a .git is not named"
+[ "$(backup history site.example | grep -c changed)" = 3 ] || fail "a lock stopped the history"
+[ "$(backup history odd.example | grep -c changed)" = 2 ] || fail "a damaged repository stopped the history"
+s3 purge live:live-sites/git.example
 compose exec -T backup rm -rf /work/history /work/stage/history
+# Its recovery is cut off half way: nothing of it may count as the history.
+# shellcheck disable=SC2016 # expanded inside the container
+expect_failure "FAILED: history" compose exec -T -e BACKUP_PARTS="sites history" backup sh -c '
+  mkdir /tmp/cut; real=$(command -v restic)
+  printf "#!/bin/sh\ncase \"\$*\" in\nrestore*history*) %s \"\$@\"; find /work -name 000002.bundle -delete; exit 1;;\nesac\nexec %s \"\$@\"\n" "$real" "$real" >/tmp/cut/restic
+  chmod +x /tmp/cut/restic; PATH=/tmp/cut:$PATH backup once'
 backup once >/dev/null 2>&1 || fail "backup after the history was lost here"
 [ "$(backup history site.example | grep -c 'changed')" = 3 ] || fail "the history did not continue from the stored one"
 backup verify >/dev/null 2>&1 || fail "the history does not pass the check"
@@ -196,6 +212,9 @@ grep -q "odd.example is over" "$T/out" || { cat "$T/out"; fail "a history over i
 [ "$(backup history odd.example | grep -c changed)" = 1 ] || fail "a history over its limit does not start again"
 [ "$(backup history site.example | grep -c changed)" = 3 ] || fail "another site lost its history"
 ok "every version of a site is kept, restored and opened by git; a day without a change adds nothing"
+compose exec -T -e BACKUP_HOST=earlier -e BACKUP_PARTS=relay backup backup once >/dev/null 2>&1 || fail "backup of another host"
+expect_failure "NOT FETCHED: sites history" compose run --rm -T -e BACKUP_HOST=earlier restore fetch all /restored/earlier
+grep -q "fetched relay" "$T/out" || fail "a part that is missing cost the others"
 s3 purge live:live-sites/odd.example
 s3 purge live:live-sites/pr-7-odd.example
 rm -rf "$T/s3/odd.example"

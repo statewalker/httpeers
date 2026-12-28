@@ -64,7 +64,13 @@ copy_history() {
   if [ -z "$(ls -A "$1")" ]; then
     stored=$(restic snapshots --host "$HOST" --tag history --latest 1 --json) || return 1
     case "$stored" in
-    *'"tree"'*) restic restore --quiet --host "$HOST" --tag history --target "$1" "latest:$STAGE/history" || return 1 ;;
+    *'"tree"'*)
+      # Beside its place, and moved there whole: a run after an interrupted restore would take the
+      # half that arrived for all there is, and its shorter history would replace the stored one.
+      rm -rf "$WORK/history-restore"
+      restic restore --quiet --host "$HOST" --tag history --target "$WORK/history-restore" "latest:$STAGE/history" || return 1
+      rmdir "$1" && mv "$WORK/history-restore" "$1" || return 1
+      ;;
     esac
   fi
   record_history "$STAGE/sites/bucket" "$1"
@@ -115,6 +121,10 @@ store() { # <part>
   "copy_$1" "$dir" || return 1
   part_is_whole "$1" "$dir" || return 1
   restic backup --quiet --host "$HOST" --tag "$1" "$dir" || return 1
+  if [ "$1" = history ] && [ -s "$WORK/history-failed" ]; then
+    err "history: stored, except the newest version of: $(tr '\n' ' ' <"$WORK/history-failed")"
+    return 1
+  fi
   # The copies hold secrets and are not needed any more; the sites and their history are public.
   kept "$1" || rm -rf "$dir"
 }

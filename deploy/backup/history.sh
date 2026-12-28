@@ -17,6 +17,7 @@ site_git() { # <repository> <git arguments...>
   # One thread and little memory: the container has 512 MB. Large files are stored as they are.
   GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git --git-dir="$repository" \
     -c user.name=backup -c user.email=backup@localhost -c gc.autoDetach=false \
+    -c core.protectNTFS=false -c core.protectHFS=false \
     -c pack.threads=1 -c pack.windowMemory=64m -c core.bigFileThreshold=20m "$@"
 }
 
@@ -56,6 +57,8 @@ skipped() { # <site>
 
 record_site() { # <site> <its files> <folder of its bundles> <repository>
   mkdir -p "$3"
+  # Left by a run that was killed. Only one runs at a time, so nobody holds them.
+  if [ -d "$4" ]; then find "$4" -name '*.lock' -delete; fi
   last=$(find "$3" -name '*.bundle' | sort | tail -n 1)
   recorded=""
   if [ -n "$last" ]; then
@@ -68,6 +71,10 @@ record_site() { # <site> <its files> <folder of its bundles> <repository>
 
   # --force: a .gitignore among a site's files is one of them, not an instruction.
   site_files "$4" "$2" add --all --force . || return 1
+  # Every file, or no version at all: one that lacks some would remove them when it is restored.
+  added=$(site_git "$4" ls-files -z | tr -cd '\0' | wc -c)
+  present=$(find "$2" ! -type d -print0 | tr -cd '\0' | wc -c)
+  [ "$added" = "$present" ] || { err "history: git took $added of the $present files of $1"; return 1; }
   head=$(site_git "$4" rev-parse --quiet --verify "refs/heads/$HISTORY_BRANCH" || true)
   if [ -z "$head" ] || ! site_git "$4" diff --cached --quiet "$head" --; then
     site_files "$4" "$2" commit --quiet --allow-empty -m "$1" || return 1
@@ -88,16 +95,26 @@ record_site() { # <site> <its files> <folder of its bundles> <repository>
   fi
 }
 
+# A site that fails is written to history-failed, and does not cost the others theirs.
 record_history() { # <the sites' folder> <folder for the bundles>
-  failed_sites=""
+  : >"$WORK/history-failed"
   for files in "$1"/*/; do
     [ -d "$files" ] || continue
     site=$(basename "$files")
     if skipped "$site"; then continue; fi
+    if [ -n "$(find "$files" -iname .git | head -n 1)" ]; then
+      # git takes no file of that name, nor what lies beside it in a folder.
+      err "history: $site is LEFT OUT: a .git is published in it"
+      continue
+    fi
     rm -f "$2/$site"/*.tmp
-    (record_site "$site" "${files%/}" "$2/$site" "$WORK/history/$site.git") || failed_sites="$failed_sites $site"
+    repository=$WORK/history/$site.git
+    # Once more from the bundles: a repository damaged by a crash is only a working copy.
+    (record_site "$site" "${files%/}" "$2/$site" "$repository") || {
+      rm -rf "$repository"
+      (record_site "$site" "${files%/}" "$2/$site" "$repository") || echo "$site" >>"$WORK/history-failed"
+    }
   done
-  [ -z "$failed_sites" ] || { err "history: failed for$failed_sites"; return 1; }
 }
 
 # Every site's repository comes back from its bundles, and holds every object.

@@ -69,7 +69,8 @@ docker compose run --rm restore site <host> <version> --force            # publi
 - **git alone opens it**, without our scripts: `restore fetch history /restored`, then
   `git init site && cd site && for b in ../restored/history/<host>/*.bundle; do git fetch "$b"
   '+refs/heads/*:refs/heads/*'; done && git checkout published`.
-- Pull request previews (`pr-*`) are left out.
+- Pull request previews (`pr-*`) are left out, and so is a site with a `.git` among its files, which
+  git cannot store: the log names it, and the backup's part `sites` still has it.
 - **A site whose bundles pass 500 MB starts again** from the version of that day. The versions before
   stay in the older snapshots, for as long as those are kept. Measured with
   three releases of a 12 MB WebAssembly file: 3.2 MB for the first, then 1.0 and 0.6 MB. A single
