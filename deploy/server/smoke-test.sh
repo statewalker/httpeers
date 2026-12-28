@@ -62,6 +62,8 @@ ssh-keygen -q -t ed25519 -N '' -C llm-smoke -f "$T/llm_key"
 } >"$T/secrets"
 sed "s#/srv/edge#$EDGE#; s#/srv/llm#$LLM#" deploy/env/example.json >"$T/environment.json"
 node deploy/env/env.mjs write "$T/environment.json" --secrets "$T/secrets" --out "$T/settings" >/dev/null
+# Some of GitHub's machines have a service of their own on port 443.
+printf 'CADDY_HTTP_PORT=18080\nCADDY_HTTPS_PORT=18443\n' >>"$T/settings/edge.env"
 prepare() {
   deploy/server/bootstrap.sh --user "$WHO" --path "$EDGE" --llm-path "$LLM" --no-firewall --new-relay-key \
     --edge-key "$T/edge_key.pub" --llm-key "$T/llm_key.pub" --settings "$T/settings"

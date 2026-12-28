@@ -47,8 +47,9 @@ services:
     container_name: httpeers_caddy
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      # Other host ports are for the tests alone (deploy/server): browsers and Let's Encrypt need these.
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
     environment:
       # Gandi Personal Access Token, scoped to this zone's DNS records only.
       GANDI_BEARER_TOKEN: ${GANDI_BEARER_TOKEN:?set GANDI_BEARER_TOKEN in deploy/.env}
