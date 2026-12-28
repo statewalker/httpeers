@@ -59,6 +59,13 @@ pin() {
   if [ -n "$2" ]; then printf '%s=%s\n' "$(var "$1")" "$2" >>images.env.tmp; fi
   mv images.env.tmp images.env
 }
+# Why compose failed is said in compose.log and not here: this output is public, and its messages can
+# hold settings. The last few deploys' worth is kept.
+quietly() { # <command...>
+  (umask 077 && { tail -n 400 compose.log 2>/dev/null; echo "── $(date -u +%FT%TZ) $*"; } >compose.log.new) || return 1
+  mv compose.log.new compose.log
+  "$@" >>compose.log 2>&1
+}
 compose() { (set -a && . ./images.env && set +a && docker compose "$@"); }
 
 relay_peer_id() { compose logs --tail=200 relay 2>&1 | grep -oE '12D3[A-Za-z0-9]{40,}' | tail -1 || true; }
@@ -116,8 +123,8 @@ verify() {
 }
 
 up() {
-  compose up -d "$1" >/dev/null 2>&1 || {
-    say "compose up $1 failed"
+  quietly compose up -d "$1" || {
+    say "compose up $1 failed: see $ROOT/compose.log"
     compose ps -a --format 'table {{.Service}}\t{{.Status}}' || true
     return 1
   }
@@ -217,12 +224,12 @@ reload_caddy() {
 start_stack() { # <stack>
   case "$1" in
   edge)
-    in_stack edge up -d --remove-orphans >/dev/null 2>&1 || { say "compose up failed"; return 1; }
+    quietly in_stack edge up -d --remove-orphans || { say "compose up failed: see $ROOT/compose.log"; return 1; }
     reload_caddy && verify relay && verify sites && running edge
     ;;
   umami)
-    in_stack umami up -d --remove-orphans --wait --wait-timeout 240 >/dev/null 2>&1 || {
-      say "umami is not healthy after 4 minutes"
+    quietly in_stack umami up -d --remove-orphans --wait --wait-timeout 240 || {
+      say "umami is not healthy after 4 minutes: see $ROOT/compose.log"
       return 1
     }
     # A mounted script: compose does not see that it changed, and the running shell has read it.
@@ -233,7 +240,7 @@ start_stack() { # <stack>
     ;;
   backup)
     # Its health is that of the last backup, so not waited for: only that it runs and stays up.
-    in_stack backup up -d --remove-orphans >/dev/null 2>&1 || { say "compose up failed"; return 1; }
+    quietly in_stack backup up -d --remove-orphans || { say "compose up failed: see $ROOT/compose.log"; return 1; }
     sleep 5
     running backup
     ;;

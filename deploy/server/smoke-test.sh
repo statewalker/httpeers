@@ -38,7 +38,7 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
-fail() { echo "SMOKE FAILED: $*" >&2; (cd "$EDGE" && cat releases/*/caddy.log | tail -5; docker compose ps -a && docker compose logs --tail 15) >&2 || true; exit 1; }
+fail() { echo "SMOKE FAILED: $*" >&2; (cd "$EDGE" && cat releases/*/caddy.log | tail -5; tail -n 40 compose.log; docker compose ps -a && docker compose logs --tail 15) >&2 || true; exit 1; }
 ok() { echo "ok: $*"; }
 refused() { # <what must be said> <command to deploy.sh>
   if as_ci "$2" >"$T/out" 2>&1; then cat "$T/out"; fail "'$2' was accepted"; fi
@@ -117,5 +117,7 @@ refused "unknown service" "deploy caddy $A"
 refused "not a commit" "deploy edge ../../etc"
 refused "unknown command" "id"
 as_ci status | grep -q sites || fail "status"
+[ "$(stat -c %a "$EDGE/compose.log")" = 600 ] || fail "compose.log can be read by others"
+grep -q 'in_stack edge up' "$EDGE/compose.log" || fail "compose.log does not say what ran"
 ok "a broken Caddyfile is refused, a failing commit is rolled back, nothing else is accepted"
 echo "SMOKE OK"
