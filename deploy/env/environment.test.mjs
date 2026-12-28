@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+  caddyfile,
+  dnsNames,
+  envLine,
+  githubVariables,
+  readEnvironment,
+  SECRETS,
+  stackSettings,
+} from "./environment.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const text = (name) => readFileSync(path.join(here, name), "utf8");
+const production = readEnvironment(text("production.json"));
+const example = readEnvironment(text("example.json"));
+const changed = (edit) => {
+  const raw = JSON.parse(text("production.json"));
+  edit(raw);
+  return JSON.stringify(raw);
+};
+/** A value for every secret, each with characters compose would expand unquoted. */
+const secrets = Object.fromEntries(
+  ["GANDI_BEARER_TOKEN", "GANDI_CELLB_BEARER_TOKEN"]
+    .concat(Object.values(SECRETS).flatMap((s) => [...s.required, ...s.optional]))
+    .map((name) => [name, `$2y$ ${name}`]),
+);
+const everything = (env) =>
+  [
+    caddyfile(env),
+    ...Object.values(stackSettings(env, secrets).files),
+    dnsNames(env).join("\n"),
+  ].join("\n");
+const cli = (...args) =>
+  spawnSync(process.execPath, [path.join(here, "env.mjs"), ...args], { encoding: "utf8" });
+
+test("deploy/Caddyfile is the one production.json generates", () => {
+  const run = cli("caddyfile", "--check");
+  assert.equal(run.status, 0, run.stderr);
+});
+
+test("an environment under other names holds none of ours", () => {
+  const out = everything(example);
+  for (const name of Object.values(production.domains)) {
+    assert.ok(!out.includes(name), `${name} is left in the example's files`);
+  }
+});
+
+test("changing one domain changes it everywhere it is generated", () => {
+  for (const [key, name] of Object.entries(production.domains)) {
+    assert.ok(everything(production).includes(name), name);
+    const env = readEnvironment(changed((raw) => (raw.domains[key] = "renamed.test")));
+    // `statewalker.com` is not left inside a longer name either.
+    assert.ok(!everything(env).includes(name), `${name} is still there`);
+  }
+});
+
+test("GitHub variables send the sites to the environment, under its names", () => {
+  assert.deepEqual(githubVariables(production, production), {
+    SITES_S3_ENDPOINT: "https://s3.httpeers.net",
+    SITES_S3_BUCKET: "sites",
+  });
+  const vars = githubVariables(example, production);
+  assert.equal(vars.SITES_S3_ENDPOINT, "https://s3.mesh.example.net");
+  assert.equal(JSON.parse(vars.SITES_DOMAINS)["statewalker.com"], "example.com");
+  assert.equal(JSON.parse(vars.SITES_DOMAINS)["httpeers.net"], "mesh.example.net");
+});
+
+test("the names a server needs in the DNS include the wildcards, STUN and the redirects", () => {
+  const names = dnsNames(production);
+  for (const name of ["*.httpeers.net", "*.p.httpeers.net", "stun.httpeers.net"]) {
+    assert.ok(names.includes(name), name);
+  }
+  assert.ok(names.includes("blog.statewalker.com"));
+});
+
+test("a mistake in the file is named", () => {
+  const cases = [
+    [(r) => (r.domains.main = "not a host"), /domains\.main: not a host name/],
+    [(r) => r.sites.push("x.${nowhere}"), /\$\{nowhere\}: no such name/],
+    [(r) => r.sites.push("${cellb}"), /cellb\.dev is used twice/],
+    [(r) => delete r.services.stats, /services\.stats/],
+    [(r) => (r.redirects[0].to = "https://x.test } import evil"), /not an address/],
+    [(r) => (r.wildcards = r.wildcards.slice(1)), /p\.httpeers\.net: under no wildcard/],
+    [(r) => delete r.paths, /paths\.edge/],
+  ];
+  for (const [edit, message] of cases) assert.throws(() => readEnvironment(changed(edit)), message);
+});
+
+test("a missing secret is named, and its value is never printed", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "env-"));
+  const file = path.join(dir, "secrets");
+  const out = path.join(dir, "out");
+  const save = (values) =>
+    writeFileSync(
+      file,
+      Object.entries(values)
+        .map(([k, v]) => `${k}='${v}'\n`)
+        .join(""),
+    );
+
+  save({ ...secrets, RESTIC_PASSWORD: "" });
+  const missing = cli("write", path.join(here, "example.json"), "--secrets", file, "--out", out);
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /backup: RESTIC_PASSWORD/);
+  assert.throws(() => statSync(out), "nothing is written while one is missing");
+
+  save(secrets);
+  const written = cli("write", path.join(here, "example.json"), "--secrets", file, "--out", out);
+  assert.equal(written.status, 0, written.stderr);
+  assert.equal(statSync(path.join(out, "edge.env")).mode & 0o777, 0o600);
+
+  save({ ...secrets, S3_SECRET_ACCESS_KEY: "another" });
+  writeFileSync(
+    path.join(out, "umami.env"),
+    `${readFileSync(path.join(out, "umami.env"))}EXTRA=1\n`,
+  );
+  const plan = cli("plan", path.join(here, "example.json"), "--secrets", file, "--out", out);
+  assert.equal(plan.status, 0, plan.stderr);
+  assert.match(plan.stdout, /changed +edge\.env\n +S3_SECRET_ACCESS_KEY\n/);
+  assert.match(plan.stdout, /unchanged +Caddyfile/);
+  assert.match(plan.stdout, /EXTRA would be REMOVED/);
+  for (const run of [missing, written, plan]) {
+    assert.doesNotMatch(run.stdout + run.stderr, /\$2y\$|another/);
+  }
+});
+
+test("a value compose would expand is quoted; one it cannot hold is refused", () => {
+  assert.equal(envLine("A", "$2y$05$x"), "A='$2y$05$x'");
+  assert.equal(envLine("A", "/dns4/a/tcp/443"), "A=/dns4/a/tcp/443");
+  assert.throws(() => envLine("A", "it's"));
+  assert.throws(() => envLine("A", "a\nB=1"));
+});

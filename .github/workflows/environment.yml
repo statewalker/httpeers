@@ -1,0 +1,47 @@
+name: environment
+
+# The environment files (deploy/env): their tests, and Caddy itself reading what they generate,
+# for production and for the example under other names.
+
+on:
+  pull_request:
+    paths:
+      - "deploy/env/**"
+      - "deploy/Caddyfile"
+      - ".github/workflows/environment.yml"
+  push:
+    branches: [main]
+    paths:
+      - "deploy/env/**"
+      - "deploy/Caddyfile"
+      - ".github/workflows/environment.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Tests
+        run: node --test deploy/env/*.test.mjs
+      - name: Caddy reads both Caddyfiles
+        run: |
+          set -euo pipefail
+          for name in GANDI_BEARER_TOKEN GANDI_CELLB_BEARER_TOKEN S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY \
+            UMAMI_DB_PASSWORD UMAMI_APP_SECRET LITELLM_MASTER_KEY LITELLM_SALT_KEY POSTGRES_PASSWORD \
+            UI_USERNAME UI_PASSWORD ADMIN_USER ADMIN_PASSWORD ADMIN_HTPASSWD HUB_DOOR_SECRET \
+            RESTIC_REPOSITORY RESTIC_PASSWORD AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            echo "$name=test"
+          done >"$RUNNER_TEMP/secrets"
+          for environment in production example; do
+            out="$RUNNER_TEMP/$environment"
+            node deploy/env/env.mjs write "deploy/env/$environment.json" --secrets "$RUNNER_TEMP/secrets" --out "$out"
+            docker run --rm --env-file "$out/edge.env" -v "$out/Caddyfile:/etc/caddy/Caddyfile:ro" \
+              ghcr.io/statewalker/httpeers-ingress:latest \
+              caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          done

@@ -1,0 +1,89 @@
+# One file describes an environment
+
+Every domain name and public setting of a deployment is in one JSON file. The Caddyfile, the
+settings of each stack and the GitHub variables that send the sites there are generated from it.
+**Under other names, on another server, only this file and the secrets change.**
+
+| File | What it is |
+|---|---|
+| `production.json` | our deployment. `deploy/Caddyfile` is generated from it |
+| `example.json` | the same under other names; a test checks that none of ours is left |
+| `environment.mjs` | reads and checks the file, and generates everything (pure functions) |
+| `env.mjs` | the command |
+
+## Change something in production
+
+Edit `production.json`, then:
+
+```sh
+node deploy/env/env.mjs caddyfile --write
+node --test deploy/env/*.test.mjs
+```
+
+Commit both files. A test fails when the Caddyfile is out of date. Nothing copies it to the server
+yet: that is still done by hand (`../server/README.md`).
+
+## Make another environment
+
+1. Copy `production.json` and change the names under `domains`. Each is written once and used as
+   `${name}` in the rest of the file, so subdomains, redirects, the relay's address, the statistics
+   host and the chat page all follow. Then the bucket and the folders, when they differ.
+2. Put the secrets in a file outside the repository, one `NAME=value` per line. The command names
+   those that are missing. Those of an existing deployment are in its backup
+   (`../backup/README.md`, `restore fetch config`).
+3. See what comes out, then write it:
+
+   ```sh
+   node deploy/env/env.mjs plan  my.json --secrets ~/my-secrets --out ~/my-environment
+   node deploy/env/env.mjs write my.json --secrets ~/my-secrets --out ~/my-environment
+   ```
+
+| Generated | Where it goes |
+|---|---|
+| `Caddyfile`, `edge.env` | beside `deploy/docker-compose.yml`, as `Caddyfile` and `.env` |
+| `umami.env`, `llm.env`, `backup.env` | each stack's `.env` |
+| `dns-names.txt` | the names that need an `A` record to the server |
+| `github-variables.json` | variables of the GitHub organization, or of an environment to publish to both places (statewalker-ci's README, "Where sites are published") |
+
+`plan` lists the settings that change by name, never by value, and those of an existing `.env` that
+would be removed because the environment does not know them.
+
+**Not covered yet:** names built into applications (the relay's address in the browser libraries,
+the session zone, the statistics host in a site's pages), the DNS records themselves, and copying
+the result to a server. They are the next tickets of
+[statewalker-root#1117](https://github.com/statewalker/statewalker-root/issues/1117).
+
+## The file
+
+| Key | What it sets |
+|---|---|
+| `domains` | the names, each once |
+| `services` | the hosts of the relay, the storage, STUN, the statistics and the chat page |
+| `sessions` | zones where every name is a session with the same shell, and who may frame them |
+| `wildcards` | zones where every other name is a site; `token` is the DNS token's variable; `exactNames` says whether single names under it also use that token (`dns`) or are checked over HTTP (`http`) |
+| `sites` | sites with a name of their own. One under a wildcard needs no entry |
+| `redirects` | names that lead elsewhere; `{uri}` keeps the path; `paths` are tried first, in order |
+| `storage.bucket`, `paths`, `acmeEmail` | the bucket, the folders on the server, Let's Encrypt's contact |
+
+## The Caddyfile
+
+- **Order does not matter between blocks.** Caddy takes the most specific name, so an exact name
+  beats the wildcard. A new site under a wildcard needs no edit, no record and no reload.
+- **Wildcards need a DNS token.** Only the DNS-01 challenge issues them. It takes a Gandi *Personal
+  Access Token*, not an API key. Tokens are per zone: widening one would let a leak reach both. That
+  is why single `cellb.dev` names use HTTP, and why each zone names its own token.
+- **`propagation_delay` is not padding.** Let's Encrypt checks from several places, and Gandi's
+  servers do not all have the new record at once. Without the delay, issuance failed with "Incorrect
+  TXT record found during secondary validation". If ZeroSSL answers, that failure is invisible:
+  check which authority issued the certificate.
+- **A snippet, not the global `acme_dns`:** the global form cannot carry the delays.
+- **A name outside the wildcards must resolve to the server before its block is loaded**, and at
+  Cloudflare be "DNS only": otherwise the HTTP-01 challenge does not reach Caddy.
+- **Sessions have their own wildcard and certificate**, because a wildcard covers one label only.
+  Each needs its own DNS record (`*.p`). Certificates per name would publish every session's name
+  in the public certificate logs. Every session reads one folder, hence the rewritten `Host`.
+- **Who may frame a session** is also in `apps/session-shell/src/policy.ts`, for the answers its
+  worker makes; a test compares the two.
+- **The relay's document needs `Access-Control-Allow-Origin: *`:** browsers read it from other
+  origins, while `curl` works without it. The relay itself speaks plain WebSocket behind Caddy, so
+  it must announce its public address (`RELAY_ANNOUNCE_ADDRS`, generated).

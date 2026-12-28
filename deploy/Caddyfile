@@ -1,42 +1,10 @@
-# The reverse proxy and the certificates. That is the whole job.
-#
-# ROUTING DOES NOT GROW WITH THE NUMBER OF SITES. Caddy chooses the most
-# specific matching site block regardless of the order they appear in, so the
-# exact hostname below always beats the wildcard beneath it. Because the
-# wildcard certificate already covers every subdomain, publishing
-# abc.httpeers.net needs no edit here, no DNS record (the zone has a wildcard
-# A record) and no reload -- the static-site app resolves the Host header to a
-# storage prefix on its own.
+# GENERATED from deploy/env/production.json by deploy/env/env.mjs. Edit that file, not this one.
+# Why each part is as it is: deploy/env/README.md.
 {
 	email {$ACME_EMAIL}
 }
 
-# DNS-01, because HTTP-01 cannot issue a wildcard. The token is a Gandi
-# Personal Access Token -- Gandi's older API Key auth is discontinued and this
-# module does not accept one.
-#
-# A SNIPPET, NOT `acme_dns` IN GLOBAL OPTIONS, for two reasons. The global form
-# cannot carry the propagation settings below -- `acme_dns gandi {$VAR} { ... }`
-# does not parse, because `{` after a placeholder is read as a brace mismatch.
-# And these settings have to apply to every site block, so importing one
-# definition beats maintaining two copies that can drift.
-#
-# PROPAGATION_DELAY IS NOT PADDING. Without it, issuance failed against Let's
-# Encrypt with:
-#
-#   During secondary validation: Incorrect TXT record ... found at
-#   _acme-challenge.httpeers.net
-#
-# Caddy had written the new TXT and confirmed it on the authoritative
-# nameservers, but Let's Encrypt validates from several vantage points, and one
-# of them still saw the PREVIOUS challenge value -- Gandi's nameservers had not
-# converged. Caddy's own propagation check passed; LE's secondary check did not.
-# The delay makes Caddy wait after writing before asking LE to validate at all.
-#
-# Note this failure is invisible if ZeroSSL is reachable: it silently succeeds
-# where Let's Encrypt failed, and you end up on the fallback issuer without
-# noticing. Check which CA actually issued the certificate.
-(acme) {
+(dns_gandi_bearer_token) {
 	tls {
 		dns gandi {$GANDI_BEARER_TOKEN}
 		propagation_delay 2m
@@ -45,17 +13,18 @@
 	}
 }
 
-relay.httpeers.net {
-	import acme
+(dns_gandi_cellb_bearer_token) {
+	tls {
+		dns gandi {$GANDI_CELLB_BEARER_TOKEN}
+		propagation_delay 2m
+		propagation_timeout 10m
+		resolvers 1.1.1.1 8.8.8.8
+	}
+}
 
-	# The relay's bootstrap document, written by the relay onto the shared
-	# volume and served from here. The relay serves nothing itself; this is the
-	# whole of the serving side.
-	#
-	# CORS IS NOT OPTIONAL. Browser peers fetch this from their own origin -- a
-	# published site, a page on another host -- never from relay.httpeers.net.
-	# Without it, fetch() fails in every browser while curl succeeds. The
-	# document is public data, so `*` is correct.
+relay.httpeers.net {
+	import dns_gandi_bearer_token
+
 	handle /.well-known/httpeers-relay.json {
 		root * /srv/bootstrap
 		file_server
@@ -63,67 +32,33 @@ relay.httpeers.net {
 		header Cache-Control "public, max-age=300"
 		header Access-Control-Allow-Origin "*"
 	}
-
-	# The relay speaks plain ws here; this block is where TLS stops. The relay
-	# must therefore advertise THIS address, not the one it binds --
-	# RELAY_ANNOUNCE_ADDRS in .env, and apps/relay/src/addresses.ts for why.
-	#
-	# A catch-all `handle`, so that it stays mutually exclusive with the path
-	# above rather than competing with it. libp2p's WebSocket upgrade at / is
-	# untouched.
 	handle {
 		reverse_proxy relay:9090
 	}
 }
 
 s3.httpeers.net {
-	import acme
+	import dns_gandi_bearer_token
 
-	# Publishing. An exact hostname beats the wildcard, and it is already
-	# inside the wildcard certificate and resolved by the wildcard A record --
-	# so this endpoint cost no certificate and no DNS change.
 	reverse_proxy rustfs:9000
 }
 
-# Session origins: <name>.p.httpeers.net, one per session, all serving the
-# same static shell (apps/session-shell). Each name is its own ORIGIN -- its own
-# storage, cookies and ServiceWorker -- which is the whole point of them.
-#
-# A SEPARATE BLOCK, NOT A CASE OF THE ONE BELOW. Both a certificate wildcard
-# and Caddy's `*.httpeers.net` match exactly one label, so neither covers
-# `abc.p.httpeers.net`; this block brings its own `*.p.httpeers.net`
-# certificate through the same DNS-01 snippet. One wildcard certificate rather
-# than on-demand TLS: per-name certificates would publish every session name
-# in Certificate Transparency logs and spend Let's Encrypt's per-domain limit.
-#
-# NEEDS ITS OWN DNS RECORD (`A *.p`, deploy/README.md). The zone's `*` record
-# resolves these names today only while `p.httpeers.net` does not exist; the
-# `_acme-challenge.p` TXT record that issuing this certificate creates makes it
-# exist, and every session name would then be NXDOMAIN during issuance.
-*.p.httpeers.net {
-	import acme
+stats.statewalker.com {
+	reverse_proxy umami:3000
+}
 
-	# Only ghost apps on httpeers.net may frame a session. The worker stamps
-	# the same list on every response it makes itself (apps/session-shell,
-	# src/policy.ts FRAME_ANCESTORS -- a test compares the two), because a
-	# worker-made response never passes through here.
+*.p.httpeers.net {
+	import dns_gandi_bearer_token
+
 	header Content-Security-Policy "frame-ancestors 'self' https://httpeers.net https://*.httpeers.net"
 
-	# Every session serves the same files, so every name reads ONE storage
-	# prefix. Without the rewrite the sites app would look up a prefix per
-	# random name and answer 404 for all of them.
 	reverse_proxy sites:3000 {
 		header_up Host p.httpeers.net
 	}
 }
 
-# Test session origins: <name>.s.httpeers.net, the same shape as *.p above
-# (its own DNS record `A *.s`, its own DNS-01 wildcard certificate, every name
-# rewritten to ONE storage prefix). It serves a different shell: PeerShare's,
-# which carries the WebSocket shim its Viewer needs (`_shell/ws-shim.js`), so
-# PeerShare can be tried here without touching the shared shell on *.p.
 *.s.httpeers.net {
-	import acme
+	import dns_gandi_bearer_token
 
 	header Content-Security-Policy "frame-ancestors 'self' https://httpeers.net https://*.httpeers.net"
 
@@ -132,11 +67,27 @@ s3.httpeers.net {
 	}
 }
 
-# cellb.dev: a second domain served by the same sites app. The apex and www
-# are exact names, so Caddy issues their certificates over HTTP-01 on its own
-# -- NO `import acme`: that snippet writes TXT records with a Gandi token
-# scoped to httpeers.net, and the API answers 403 for cellb.dev.
+httpeers.com {
+	reverse_proxy sites:3000
+}
+
 cellb.dev {
+	reverse_proxy sites:3000
+}
+
+vcs.statewalker.com {
+	reverse_proxy sites:3000
+}
+
+platform.statewalker.com {
+	reverse_proxy sites:3000
+}
+
+fsm.statewalker.com {
+	reverse_proxy sites:3000
+}
+
+statewalker.com {
 	reverse_proxy sites:3000
 }
 
@@ -144,85 +95,24 @@ www.cellb.dev {
 	redir https://cellb.dev{uri} permanent
 }
 
-# Every other cellb.dev subdomain is a site, as under *.httpeers.net. The
-# wildcard certificate needs DNS-01 with a SECOND token, scoped to cellb.dev:
-# Gandi PATs are per-domain, and widening the httpeers.net one would let a
-# leak of either reach both zones. The tls settings mirror the (acme) snippet
-# -- see there for why propagation_delay is not padding.
-*.cellb.dev {
-	tls {
-		dns gandi {$GANDI_CELLB_BEARER_TOKEN}
-		propagation_delay 2m
-		propagation_timeout 10m
-		resolvers 1.1.1.1 8.8.8.8
-	}
-
-	reverse_proxy sites:3000
-}
-
-# The CellB site's former address. An exact name beats the wildcard below, so
-# old links land on cellb.dev rather than on the sites app, which no longer
-# holds a cellb.httpeers.net prefix (it would answer 404).
 cellb.httpeers.net {
-	import acme
+	import dns_gandi_bearer_token
 
 	redir https://cellb.dev{uri} permanent
-}
-
-# The project websites on domains of their own, served by the same sites app
-# from the prefix named after the Host (httpeers.com/, vcs.statewalker.com/).
-# Exact names, so Caddy issues each certificate over HTTP-01 by itself -- NO
-# `import acme`: its Gandi token is scoped to httpeers.net and the API answers
-# 403 for these zones. A name must resolve to this server BEFORE its block is
-# deployed: until then HTTP-01 cannot reach Caddy, it logs `challenge failed`
-# and browsers get a TLS error for that name.
-#
-# httpeers.com: the httpeers site (statewalker/httpeers site/). The .org and
-# the www names redirect to it.
-httpeers.com {
-	reverse_proxy sites:3000
 }
 
 www.httpeers.com, httpeers.org, www.httpeers.org {
 	redir https://httpeers.com{uri} permanent
 }
 
-# vcs.statewalker.com: the webrun-vcs site (statewalker/webrun-vcs site/). Its
-# DNS is at Cloudflare and must be DNS-only (grey cloud): proxied, the name
-# would resolve to Cloudflare and the HTTP-01 challenge would not reach Caddy.
-vcs.statewalker.com {
-	reverse_proxy sites:3000
-}
-
 vcs.statewalker.org {
 	redir https://vcs.statewalker.com{uri} permanent
-}
-
-# platform.statewalker.com: the StateWalker Platform site (statewalker/statewalker-platform
-# site/). DNS at Cloudflare, DNS only (grey cloud), as vcs.statewalker.com; the record must
-# resolve to this server before this block is deployed.
-platform.statewalker.com {
-	reverse_proxy sites:3000
-}
-
-# fsm.statewalker.com: the FSM site (statewalker/statewalker-fsm site/). As vcs.statewalker.com:
-# DNS at Cloudflare, DNS only (grey cloud), resolving here before this block is deployed.
-fsm.statewalker.com {
-	reverse_proxy sites:3000
-}
-
-# statewalker.com: the hub, its blog and Dots (statewalker/statewalker-sites site/). The same DNS
-# rule holds for it and for the four names below, which redirect to it; the path map of the old
-# sites is in statewalker-sites site/README.md, "Old addresses".
-statewalker.com {
-	reverse_proxy sites:3000
 }
 
 www.statewalker.com {
 	redir https://statewalker.com{uri} permanent
 }
 
-# `route` keeps the redirects in the written order: the first that matches answers.
 blog.statewalker.com {
 	route {
 		redir /2021-04-24/extensions-and-extension-points* https://statewalker.com/blog/2021-04-24/extensions-and-extension-points/ permanent
@@ -232,11 +122,11 @@ blog.statewalker.com {
 }
 
 dots.statewalker.com {
-	@dot path_regexp dot ^/(adapter|context|listeners|registry|services|update-tracker)(/|$)
+	@r2 path_regexp r2 ^/(adapter|context|listeners|registry|services|update-tracker)(/|$)
 	route {
 		redir /adapter/newAdapter* https://statewalker.com/dots/adapter/new-adapter/ permanent
 		redir /adapter/getAdapter* https://statewalker.com/dots/adapter/get-adapter/ permanent
-		redir @dot https://statewalker.com/dots/{re.dot.1}/ permanent
+		redir @r2 https://statewalker.com/dots/{re.r2.1}/ permanent
 		redir https://statewalker.com/dots/ permanent
 	}
 }
@@ -245,19 +135,14 @@ webrun.statewalker.com {
 	redir https://statewalker.com/projects/ permanent
 }
 
-# stats.statewalker.com: Umami, the project sites' visitor statistics (deploy/umami/, its own
-# compose project on the edge network). It serves the tracker script (/script.js) that every site
-# loads and takes the events (/api/send), so a site's `_headers` CSP names this host in
-# `script-src` and `connect-src`. Exact name, HTTP-01 as vcs.statewalker.com: DNS at Cloudflare,
-# DNS only (grey cloud), and the record must exist before this block is deployed.
-stats.statewalker.com {
-	reverse_proxy umami:3000
+*.httpeers.net {
+	import dns_gandi_bearer_token
+
+	reverse_proxy sites:3000
 }
 
-*.httpeers.net {
-	import acme
+*.cellb.dev {
+	import dns_gandi_cellb_bearer_token
 
-	# Every other subdomain is a site. This line never changes again:
-	# publishing a new site is writing a prefix, not editing this file.
 	reverse_proxy sites:3000
 }
