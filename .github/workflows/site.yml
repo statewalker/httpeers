@@ -40,7 +40,7 @@ concurrency:
 
 jobs:
   site:
-    uses: statewalker/statewalker-ci/.github/workflows/site.yml@main
+    uses: statewalker/statewalker-ci/.github/workflows/site.yml@claude/project-thread-0870tt
     with:
       domain: httpeers.com
       preview-name: httpeers
