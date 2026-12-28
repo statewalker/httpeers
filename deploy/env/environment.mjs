@@ -242,6 +242,8 @@ export function stackSettings(env, secrets) {
   const used = env.wildcards.map((w) => w.token);
   const publicSettings = {
     edge: {
+      // Which Caddyfile `deploy.sh deploy edge` takes from the commit (deploy/server).
+      ENVIRONMENT: env.name,
       ACME_EMAIL: env.acmeEmail,
       RELAY_ANNOUNCE_ADDRS: `/dns4/${env.services.relay}/tcp/443/tls/ws`,
       S3_BUCKET: env.storage.bucket,

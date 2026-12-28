@@ -59,11 +59,10 @@ and `up -d` in `DEPLOY_PATH`) when the repository variable `DEPLOY_ENABLED` is `
 deploy fails if the relay's peerId changed. The ingress image is never deployed automatically,
 because restarting it restarts TLS for everything.
 
-**Nothing deploys this file.** No workflow watches `deploy/docker-compose.yml`, `deploy/README.md`
-or `deploy/server/`, and none copies the compose file to the server: the deploy jobs run
-`docker compose up -d relay|sites` against the server's own copy. A change here — a new service,
-such as `stun` — reaches production only when a person copies the file over and starts it
-(`deploy/server/README.md`, "Adding a service to the edge stack").
+**A merge does not deploy the compose file or the Caddyfile.** A person runs the `stacks` workflow
+with `edge`, which takes them from that commit, checks them, and goes back to the previous ones when
+the stack does not come up (`deploy/server/README.md`). It needs `deploy/server/deploy.sh` installed
+on the server; without it, copy the files by hand.
 
 ## How to run it
 
@@ -155,6 +154,9 @@ password manager as well as in `.env`.
 
 ### 3. First start
 
+On a new server, use `deploy/server/bootstrap.sh` (`deploy/server/README.md`), which does this
+section. By hand:
+
 ```sh
 cd deploy               # on the server: the deployment directory
 cp .env.example .env    # fill in GANDI_BEARER_TOKEN, ACME_EMAIL, RELAY_ANNOUNCE_ADDRS
@@ -228,6 +230,9 @@ That directory is never served. Response headers and redirects go in `_headers` 
 `_redirects` at the prefix's root, in Cloudflare's format (`apps/sites/README.md`).
 
 ### 5. After any change to the Caddyfile
+
+Run the `stacks` workflow with `edge`: it does what follows, and refuses a Caddyfile that Caddy
+cannot read (`deploy/server/README.md`). By hand, where that is not installed:
 
 The Caddyfile is a bind mount, not part of the image, so a change needs no rebuild — and
 no container restart either:

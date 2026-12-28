@@ -4,13 +4,22 @@
  *
  *   node deploy/env/env.mjs caddyfile [--write|--check]
  *       deploy/Caddyfile from production.json: print it, write it, or fail when it is out of date
+ *   node deploy/env/env.mjs caddyfiles --out <folder>
+ *       <name>/Caddyfile for every environment file beside this script (deploy/server/Dockerfile)
  *   node deploy/env/env.mjs plan  <environment.json> --secrets <file> --out <folder>
  *       what `write` would change in the folder; values of secrets are never printed
  *   node deploy/env/env.mjs write <environment.json> --secrets <file> --out <folder>
  *       every generated file into the folder: Caddyfile, edge.env, umami.env, llm.env,
  *       backup.env, github-variables.json, dns-names.txt
  */
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -35,7 +44,7 @@ const load = (file) => {
 const usage = () =>
   read(fileURLToPath(import.meta.url))
     .split("\n")
-    .slice(1, 14)
+    .slice(1, 16)
     .map((l) => l.replace(/^ ?\/?\*+\/? ?/, ""))
     .join("\n");
 
@@ -64,6 +73,16 @@ function main(argv) {
         );
       }
     } else process.stdout.write(text);
+    return;
+  }
+  if (command === "caddyfiles" && values.out) {
+    for (const file of readdirSync(here).filter((f) => f.endsWith(".json"))) {
+      const env = load(path.join(here, file));
+      const target = path.join(values.out, env.name, "Caddyfile");
+      if (existsSync(target)) throw new Error(`two environments are named ${env.name}`);
+      mkdirSync(path.dirname(target), { recursive: true });
+      writeFileSync(target, caddyfile(env));
+    }
     return;
   }
   if (!["plan", "write"].includes(command) || !file || !values.out || !values.secrets) {

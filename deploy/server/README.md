@@ -1,32 +1,85 @@
-# Edge deploys from CI
+# The server: set up by one script, deployed by commit
 
-`deploy.sh` is the only thing CI can run on the httpeers.net server for the edge stack: it puts one
-commit's relay or sites image into service, checks it, and goes back to the previous image when the
-check fails. The CI key reaches it as an SSH forced command, so the key can name a service and a
-commit and nothing else.
+Two scripts, and nothing else is needed on the machine:
 
-## The shape
+- `bootstrap.sh`, run by a person as root, prepares a server: Docker, the firewall, the deploy user,
+  the folders, the volumes, CI's restricted keys, the settings. Again at any time: it adds what is
+  missing and changes nothing that exists.
+- `deploy.sh` is the only thing CI's key can run. It puts one commit into service, checks it, and
+  goes back to what ran before when the check fails.
+
+| Command | What it puts in place | From which image (`ghcr.io/statewalker/…:sha-<commit>`) |
+|---|---|---|
+| `deploy relay`, `deploy sites` | the service's image | `httpeers-relay`, `httpeers-sites` |
+| `deploy edge` | the edge compose file and the Caddyfile | `httpeers-deploy` |
+| `deploy umami`, `deploy backup` | that stack's compose file | `httpeers-deploy` |
+| `status` | nothing: lists the services | |
+
+The LLM appliance has a script of its own (`../llm-appliance/server/deploy.sh`), which
+`bootstrap.sh` installs too.
+
+## A new server, from nothing
+
+Debian or Ubuntu, with this repository and Node.js on your own machine.
+
+1. Describe the environment and write its settings (`../env/README.md`). **Its file must be in
+   `deploy/env/` on `main`**: the server takes its Caddyfile from the commit, by the file's `name`.
+2. Make the two CI keys, then copy the scripts, the settings and the keys, and run the first one:
+   ```sh
+   ssh-keygen -t ed25519 -N '' -C edge-deploy -f edge_deploy
+   ssh-keygen -t ed25519 -N '' -C llm-deploy -f llm_deploy
+   ssh root@<host> mkdir -p setup/llm-appliance
+   scp -r deploy/server ~/my-environment *_deploy.pub root@<host>:setup/
+   scp -r deploy/llm-appliance/server root@<host>:setup/llm-appliance/
+   ssh root@<host> 'cd setup && server/bootstrap.sh --user deploy --path <paths.edge> \
+     --llm-path <paths.llm> --settings my-environment \
+     --edge-key edge_deploy.pub --llm-key llm_deploy.pub && rm -r my-environment'
+   ```
+3. The relay's identity. **Moving a deployment: restore it** (`../backup/README.md`, `restore
+   relay`), because every client pins it. For a new, separate deployment add `--new-relay-key`, and
+   back the key up.
+4. Give the keys and the address to GitHub (`EDGE_DEPLOY_SSH_KEY`, `LLM_DEPLOY_SSH_KEY`,
+   `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_KNOWN_HOSTS`, `EDGE_DEPLOY_FORCED=true`), then run the
+   workflows by hand: `stacks` with `edge`, then `umami`, then `llm-appliance`, and `backup` last,
+   because it joins the networks of the others.
+5. Create the bucket in the storage. Until it exists every site answers 500.
+
+`bootstrap.sh` opens 22, 80, 443 and 3478 in `ufw`. A firewall at the provider is yours to open.
+It does not touch DNS.
+
+## What happens in a deploy
 
 ```
-GitHub Actions (relay.yml / sites.yml, push to main)
-  ci (shared CI) ─► publish (ghcr.io/statewalker/httpeers-<service>:sha-<commit>) ─► deploy
-                                                                                      │ ssh "deploy relay <sha>"
-                                                                                      ▼
-server: <DEPLOY_PATH>/bin/deploy.sh   (forced command of the edge-deploy key)
-  pull image ─► pin it in images.env ─► docker compose up -d <service> ─► verify
-                                                                            │ failed
-                                                                            ▼
-                                                     pin the previous image, up, verify again
+GitHub Actions
+  test ─► publish (an image, sha-<commit>) ─► deploy ─ ssh "deploy <name> <sha>" ─► deploy.sh on the server
+
+  deploy.sh, a service:  pull ─► pin it in images.env ─► up ─► verify ─► or the previous image again
+  deploy.sh, a stack:    pull ─► check the files ─► put them in place ─► up ─► verify ─► or the previous files again
 ```
+
+- **Files are checked before they replace anything.** Compose reads the new file with this server's
+  `.env`, and Caddy the new Caddyfile. When one refuses, the running one is not touched.
+- **`deploy edge` restarts only what changed.** Caddy reloads a new Caddyfile without a restart. A
+  commit that changes the `caddy` or `rustfs` service does restart it, so a merge never deploys the
+  stacks: a person runs the `stacks` workflow.
+- **`ENVIRONMENT` in the edge `.env`** names the environment whose Caddyfile is taken. Without it,
+  `production`.
 
 | Path on the server | What it holds |
 |---|---|
-| `<DEPLOY_PATH>/docker-compose.yml` | the edge stack (a copy of `deploy/docker-compose.yml`) |
-| `<DEPLOY_PATH>/bin/deploy.sh` | this script |
+| `<DEPLOY_PATH>/docker-compose.yml`, `Caddyfile`, `.env` | the edge stack |
+| `<DEPLOY_PATH>/umami/`, `<DEPLOY_PATH>/backup/` | the other two, each with its `.env` |
+| `<DEPLOY_PATH>/bin/deploy.sh` | the script |
 | `<DEPLOY_PATH>/images.env` | `RELAY_IMAGE=…` / `SITES_IMAGE=…`: the image each service runs; absent means `:latest` |
-| `<DEPLOY_PATH>/deploy.log` | one line per deploy: service, commit, ok or FAILED, the previous image |
+| `<DEPLOY_PATH>/releases/`, `previous/` | the files of the last three commits, and those a failed deploy goes back to |
+| `<DEPLOY_PATH>/deploy.log` | one line per deploy: what, commit, ok or FAILED |
 
-## How to install it
+## On a server that already runs
+
+`bootstrap.sh --no-firewall` does steps 1 and 3 below, or do them by hand. **Before the first
+`deploy edge`, `umami` or `backup`**, compare the files there with this repository's: the deploy
+replaces them. Every stack's `.env` must be readable by the deploy user (Umami's was made by root:
+`chown`), or the deploy is refused.
 
 Once, on the server, as the deploy user (the one in `DEPLOY_USER`, a member of the `docker` group):
 
@@ -70,8 +123,8 @@ Once, on the server, as the deploy user (the one in `DEPLOY_USER`, a member of t
 
 - **A key that can only name a commit.** A plain SSH key for a `docker`-group user is root on the
   host. This key runs `deploy.sh` whatever the client sends, and the script accepts
-  `deploy relay|sites <40-hex sha>` and `status` only. The worst a stolen key can do is put an
-  image this repository's CI already built back into service.
+  `deploy <service or stack> <40-hex sha>` and `status` only. The worst a stolen key can do is put
+  back into service what this repository's CI already published from `main`.
 - **Images pinned by commit, not `:latest`.** The server runs the exact image CI built for the
   commit it deployed, and "the previous image" is a definite thing to roll back to.
 - **Deploys only after CI.** `relay.yml`, `sites.yml` and `llm-appliance.yml` run the shared CI
@@ -80,18 +133,15 @@ Once, on the server, as the deploy user (the one in `DEPLOY_USER`, a member of t
   (it is in every address clients dial) and advertise a `/dns4/` address, never a container
   address; sites must answer HTTP. The script prints status lines only: the Actions log of this
   repository is public.
-- **Caddy and rustfs are not deployed from here.** Restarting the TLS terminator or the storage is
-  left to a person. Nor is `stun`, nor the compose file itself: CI never copies
-  `deploy/docker-compose.yml` to the server, so merging a change to it changes nothing in
-  production until someone follows the section below.
+- **The compose files travel in an image.** The key can send no file; the registry is what the
+  server trusts, and only this repository's workflows write to it.
 
 ## Adding a service to the edge stack
 
-`deploy.sh` runs `docker compose up -d <service>` against `<DEPLOY_PATH>/docker-compose.yml`, the
-copy on the server. A service added to `deploy/docker-compose.yml` in this repository is
-therefore not running anywhere until a person copies the file and starts it. The STUN server
-(`stun`, see `deploy/README.md`, "The STUN server") is the example; for another service the
-firewall and checks differ, the steps do not.
+A service added to `deploy/docker-compose.yml` runs once someone deploys `edge` (the `stacks`
+workflow), after steps 1 and 2. By hand instead, where the script is not installed: steps 1 to 4.
+The STUN server (`stun`, see `deploy/README.md`, "The STUN server") is the example; for another
+service the firewall and checks differ, the steps do not.
 
 1. **Firewall.** On the host (and in the provider's firewall, if any):
    ```sh
@@ -146,6 +196,8 @@ and close `3478` in the provider's firewall if you opened it there.
 | `DEPLOY FAILED: the relay's peerId CHANGED: … (was the relay_key volume lost?)` | the relay started with a new identity; the script rolled back, but restore the `httpeers_relay_key` volume before anything else restarts the relay |
 | `DEPLOY FAILED: cannot pull ghcr.io/statewalker/httpeers-relay:sha-…` | the image for that commit was not published (the publish job failed or was skipped) |
 | `ROLLBACK ALSO FAILED -- relay needs a human` | the previous image does not verify either; look at `docker compose logs relay` on the server |
+| `Caddy refuses the new Caddyfile` | nothing changed; the reason is in `releases/<commit>/caddy.log` on the server, not printed because it could hold a value of `.env` |
+| `compose refuses the new … file with this server's .env` | the commit needs a setting the `.env` does not have |
 | `DEPLOY FAILED: another deploy holds the lock` | a deploy has run for 10 minutes; the lock is `<DEPLOY_PATH>/.deploy.lock` |
 | `turnutils_stunclient stun.httpeers.net` times out, `docker compose ps stun` says healthy | `3478/udp` is closed in a firewall in front of the container: the healthcheck runs inside it |
 | `Permission denied (publickey)` in the deploy job | `EDGE_DEPLOY_FORCED` is `true` but the key is missing from `authorized_keys`, or the secret holds a different key |
@@ -163,3 +215,10 @@ and close `3478` in the provider's firewall if you opened it there.
 | variable `EDGE_DEPLOY_FORCED=true` | deploy through `deploy.sh` (otherwise the workflows pull `:latest` with `DEPLOY_SSH_KEY`) |
 | variable `DEPLOY_KNOWN_HOSTS` | the server's host key |
 | secrets `DEPLOY_HOST`, `DEPLOY_USER` | where to connect |
+
+## Test
+
+`sudo SMOKE_ON_THIS_MACHINE=1 deploy/server/smoke-test.sh`, only on a machine to throw away (CI runs
+it): it prepares the machine twice, deploys the three stacks under the names of `example.json`, and
+checks that a broken Caddyfile is refused and that a commit that does not start is rolled back. Not
+covered: installing Docker, the firewall, certificates, and the LLM appliance's deploy.
