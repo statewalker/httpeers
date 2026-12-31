@@ -10,6 +10,10 @@ name: httpeers
 networks:
   edge:
     name: httpeers_edge
+  # The applications of other compose projects that Caddy serves ("apps" in env/production.json).
+  # Not `edge`: they may run people's code, which reaches Caddy here and nothing else.
+  apps:
+    name: httpeers_apps
 
 volumes:
   # Certificates and ACME account state. On a host volume so that recreating
@@ -65,6 +69,7 @@ services:
       - bootstrap:/srv/bootstrap:ro
     networks:
       - edge
+      - apps
     depends_on:
       - relay
       - rustfs

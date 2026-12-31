@@ -25,6 +25,13 @@
     { "zone": "${cellb}", "token": "GANDI_CELLB_BEARER_TOKEN", "exactNames": "http" }
   ],
   "sites": ["${httpeers}", "${cellb}", "vcs.${main}", "platform.${main}", "fsm.${main}", "${main}"],
+  "apps": [
+    {
+      "name": "kitchen.${cellb}",
+      "pages": "s.kitchen.${cellb}",
+      "service": "kitchen-sink:8080"
+    }
+  ],
   "redirects": [
     { "from": ["www.${cellb}", "cellb.${mesh}"], "to": "https://${cellb}{uri}" },
     {

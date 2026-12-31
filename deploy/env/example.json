@@ -39,6 +39,13 @@
     }
   ],
   "sites": ["${httpeers}", "${cellb}", "vcs.${main}", "platform.${main}", "fsm.${main}", "${main}"],
+  "apps": [
+    {
+      "name": "kitchen.${cellb}",
+      "pages": "s.kitchen.${cellb}",
+      "service": "kitchen-sink:8080"
+    }
+  ],
   "redirects": [
     {
       "from": ["www.${cellb}", "cellb.${mesh}"],

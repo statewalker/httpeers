@@ -91,6 +91,20 @@ statewalker.com {
 	reverse_proxy sites:3000
 }
 
+kitchen.cellb.dev {
+	encode gzip
+	request_body {
+		max_size 100MB
+	}
+	reverse_proxy kitchen-sink:8080
+}
+
+*.s.kitchen.cellb.dev {
+	import dns_gandi_cellb_bearer_token
+
+	reverse_proxy kitchen-sink:8080
+}
+
 www.cellb.dev {
 	redir https://cellb.dev{uri} permanent
 }
