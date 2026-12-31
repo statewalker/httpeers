@@ -71,6 +71,7 @@ export function readEnvironment(text) {
     sessions: [],
     wildcards: [],
     sites: [],
+    apps: [],
     redirects: [],
     zones: [],
     repositories: [],
@@ -106,6 +107,13 @@ export function readEnvironment(text) {
     }
   }
   for (const name of env.sites) host(name, "sites");
+  for (const a of env.apps) {
+    host(a.name, "apps");
+    host(a.pages, `apps ${a.name} pages`);
+    if (!/^[a-z0-9][a-z0-9-]*:\d+$/.test(a.service ?? ""))
+      problems.push(`apps ${a.name}: "service" is a container's name and port, not ${a.service}`);
+    if (!wildcardOf(env, a.pages ?? "")) problems.push(`apps ${a.pages}: under no wildcard zone`);
+  }
   for (const r of env.redirects) {
     for (const name of r.from ?? []) host(name, "redirects");
     for (const { to } of [r, ...(r.paths ?? [])]) {
@@ -165,6 +173,7 @@ function blockNames(env) {
     env.services?.stats,
     ...env.sessions.map((s) => `*.${s.zone}`),
     ...env.sites,
+    ...env.apps.flatMap((a) => [a.name, `*.${a.pages}`]),
     ...env.redirects.flatMap((r) => r.from ?? []),
     ...env.wildcards.map((w) => `*.${w.zone}`),
   ];
@@ -288,6 +297,21 @@ export function caddyfile(env) {
     );
   }
   for (const name of env.sites) out.push(block(name, [...tls(name), "reverse_proxy sites:3000"]));
+  // An application answers for its own name, and for a name of its own for each page people make
+  // in it: code of theirs, on an origin that is not the application's.
+  for (const a of env.apps) {
+    out.push(
+      block(a.name, [
+        ...tls(a.name),
+        "encode gzip",
+        "request_body {",
+        "\tmax_size 100MB",
+        "}",
+        `reverse_proxy ${a.service}`,
+      ]),
+      block(`*.${a.pages}`, [...tls(`*.${a.pages}`), `reverse_proxy ${a.service}`]),
+    );
+  }
   for (const r of env.redirects) {
     // One block per kind of certificate: names in one block share it.
     const groups = Map.groupBy(r.from, (name) => tls(name).join());

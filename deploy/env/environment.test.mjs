@@ -213,3 +213,20 @@ test("a name in no zone, or a DNS service we cannot change, is refused", () => {
     /"dns" is one of gandi, cloudflare/,
   );
 });
+
+test("an application has its address and the zone of its pages, on its own container", () => {
+  const out = caddyfile(production);
+  const block = (name) => out.slice(out.indexOf(`\n${name} {`)).split("\n}\n")[0];
+  assert.match(block("kitchen.cellb.dev"), /reverse_proxy kitchen-sink:8080/);
+  assert.match(block("*.s.kitchen.cellb.dev"), /reverse_proxy kitchen-sink:8080/);
+  // only a DNS token issues the wildcard
+  assert.match(block("*.s.kitchen.cellb.dev"), /import dns_gandi_cellb_bearer_token/);
+  for (const name of ["kitchen.cellb.dev", "*.s.kitchen.cellb.dev"])
+    assert.ok(dnsNames(production).includes(name), name);
+  for (const [edit, said] of [
+    [(a) => (a.service = "http://elsewhere"), /"service" is a container's name and port/],
+    [(a) => (a.pages = "pages.elsewhere.test"), /under no wildcard zone/],
+    [(a) => delete a.pages, /not a host name/],
+  ])
+    assert.throws(() => readEnvironment(changed((r) => edit(r.apps[0]))), said);
+});
