@@ -119,6 +119,9 @@ on zone files.
 - **An application is on a network of its own with Caddy** (`httpeers_apps`), not on `edge`: the
   kitchen sink runs people's scripts, which must not reach the storage or the relay. While its
   container does not run, its addresses answer 502 and nothing else is affected.
+- **An application under a wildcard needs both its DNS records before its block is loaded** (`kitchen`
+  and `*.s.kitchen`), though the zone's `*` answers for them: while the certificate of its pages is
+  issued, a TXT record exists below them, and the `*` record then stops for both names.
 - **Who may frame a session** is also in `apps/session-shell/src/policy.ts`, for the answers its
   worker makes; a test compares the two.
 - **The relay's document needs `Access-Control-Allow-Origin: *`:** browsers read it from other
