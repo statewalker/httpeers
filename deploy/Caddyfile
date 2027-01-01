@@ -123,7 +123,7 @@ vcs.statewalker.org {
 	redir https://vcs.statewalker.com{uri} permanent
 }
 
-www.statewalker.com {
+www.statewalker.com, statewalker.net, www.statewalker.net {
 	redir https://statewalker.com{uri} permanent
 }
 
@@ -131,7 +131,7 @@ blog.statewalker.com {
 	route {
 		redir /2021-04-24/extensions-and-extension-points* https://statewalker.com/blog/2021-04-24/extensions-and-extension-points/ permanent
 		redir /2021-06-08/deterministic-hierarchical-finite-state-machine* https://statewalker.com/blog/2021-06-08/deterministic-hierarchical-finite-state-machine/ permanent
-		redir https://statewalker.com/blog/ permanent
+		redir https://statewalker.com/blog{uri} permanent
 	}
 }
 

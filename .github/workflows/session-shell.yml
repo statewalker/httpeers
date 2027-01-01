@@ -1,0 +1,30 @@
+name: session shell
+
+# Publishes the session shell (apps/session-shell) to p.httpeers.net, which every
+# *.p.httpeers.net reads, with statewalker/statewalker-ci's publish-site.yml. It uploads the pages
+# after the files they name, and removes old files last.
+#
+# STARTED BY HAND, never by a merge: a publish changes every open session's origin at once.
+# Afterwards: `pnpm --filter @statewalker/httpeers-session-shell live-check`.
+#
+# Keys: as demo-sites.yml.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: statewalker/statewalker-ci/.github/workflows/ci.yml@main
+
+  shell:
+    needs: ci
+    if: github.ref == 'refs/heads/main'
+    uses: statewalker/statewalker-ci/.github/workflows/publish-site.yml@main
+    with:
+      domain: p.httpeers.net
+      build: pnpm --filter @statewalker/httpeers-session-shell run build:site && pnpm --filter @statewalker/httpeers-session-shell run build:sw
+      path: apps/session-shell/dist/site
+    secrets: inherit

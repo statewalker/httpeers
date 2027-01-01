@@ -60,7 +60,7 @@ shell's whole footprint.
 | `src/client.ts` | `openSession`, `reservedPlaceholders`: the `./client` export |
 | `src/errors.ts` | relay failures as readable pages |
 | `src/connect-deadline.ts` | the 15 s bound on the relay's CONNECT: a wedged relay answers 504, not a hang |
-| `scripts/deploy.mjs`, `scripts/browser-test.mjs`, `scripts/live-check.mjs` | publish, browser test, live check |
+| `scripts/browser-test.mjs`, `scripts/live-check.mjs` | browser test, live check |
 
 ## How to run it
 
@@ -69,9 +69,8 @@ shell's whole footprint.
 2. Test: `pnpm --filter @statewalker/httpeers-session-shell test` (unit tests: names, origins,
    referrers, the Caddyfile drift check), then `browser-test` (the built shell in Chromium and
    Firefox, on two localhost origins).
-3. Publish into the mounted bucket, from `apps/session-shell`:
-   `node scripts/deploy.mjs --root <bucket-dir> --dry-run`, then without `--dry-run` (add
-   `--create` the first time).
+3. Publish: run the `session shell` workflow (`.github/workflows/session-shell.yml`) on `main`.
+   It is started by hand only, because it changes every open session's origin at once.
 4. Check the live domain: `pnpm --filter @statewalker/httpeers-session-shell live-check`.
 
 `browser-test` runs the real protocol with the built worker: **two services over one
@@ -91,11 +90,10 @@ record, site block or certificate would pass while the wildcard was broken. The
 isolation between two sessions, with a mesh app in each, is checked by `apps/demos`'s
 `scripts/session-smoke.mjs`.
 
-`deploy.mjs` writes one directory, `<bucket-dir>/p.httpeers.net`, which every session
-name reads because Caddy rewrites their `Host` to `p.httpeers.net`. It refuses to run
-against an unmounted bucket, creates that directory only with `--create`, deletes only
-stale files under `_shell/`, and writes `relay.html` last so it never names an asset
-that is not there yet. Files are served `public, no-cache`, so a republished worker is
+The workflow writes one folder of the sites bucket, `p.httpeers.net`, which every session
+name reads because Caddy rewrites their `Host` to `p.httpeers.net`. The pages are uploaded
+after the files they name, and old files are removed last, so `relay.html` never names an
+asset that is not there. Files are served `public, no-cache`, so a republished worker is
 picked up on the browser's next update check.
 
 The infrastructure it needs, the `A *.p` DNS record and the `*.p.httpeers.net` Caddy
@@ -278,5 +276,5 @@ pnpm --filter @statewalker/httpeers-session-shell build         # dist/site and 
 pnpm --filter @statewalker/httpeers-session-shell test          # unit tests
 pnpm --filter @statewalker/httpeers-session-shell browser-test  # Chromium and Firefox, local
 pnpm --filter @statewalker/httpeers-session-shell live-check    # the real domain, fresh names
-node scripts/deploy.mjs --root <bucket-dir> [--dry-run] [--create]   # from apps/session-shell
+gh workflow run session-shell.yml -R statewalker/httpeers --ref main   # publish
 ```

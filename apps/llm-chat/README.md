@@ -36,7 +36,8 @@ Only `src/mesh/` and `src/pages/mesh.tsx` reach httpeers.
 2. Open `/index.html`, enter a `baseUrl` (and a key if the endpoint needs one)
    in Settings → Connection, pick a model, chat.
 3. `pnpm --filter @statewalker/httpeers-llm-chat build` — `dist/index.html` and
-   `dist/mesh.html`, ready to publish as a static site.
+   `dist/mesh.html`. A merge to `main` publishes them to https://llm-chat.httpeers.net
+   (the `demo sites` workflow).
 
 Either page can be configured by link instead: `?config=<url>` names a JSON
 document to fetch and apply on load (shape in [Reference](#reference)).
