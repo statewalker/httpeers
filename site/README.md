@@ -110,7 +110,7 @@ publishes `main` (and a weekly run) to `httpeers.com`. A site on the httpeers ho
 (`apps/sites`) is a first-level prefix of the `sites` bucket on `https://s3.httpeers.net`, named
 after its domain. The keys are environment secrets, `SITES_S3_ACCESS_KEY_ID` and
 `SITES_S3_SECRET_ACCESS_KEY`, of the repository's `site-publish` environment (writes under
-`httpeers.com/` only) and `site-preview` (writes under `pr-*` only), created by
+`httpeers.com/` and the other hosts this repository publishes) and `site-preview` (writes under `pr-*` only), created by
 statewalker-root's `tools/site-keys.mjs`. Without them the site is built and checked, and the
 publish job warns that it skipped.
 
@@ -143,9 +143,9 @@ To go live, in order:
    and it sends visitors to Gandi's own forwarding service. Check with
    `dig +short httpeers.com www.httpeers.org`.
 2. Deploy `deploy/Caddyfile` as `deploy/README.md` says ("After any change to the Caddyfile").
-3. Create the `site-publish` keys (statewalker-root:
-   `node tools/site-keys.mjs statewalker/httpeers --domain httpeers.com --preview-name httpeers`),
-   then run the workflow (`gh workflow run site.yml -R statewalker/httpeers --ref main`).
+3. Create the `site-publish` keys (statewalker-root: `node tools/site-keys.mjs statewalker/httpeers
+   --domain httpeers.com --preview-name httpeers`, with a further `--domain` for **every** other
+   host this repository publishes, `apps/demos/README.md`), then run the workflow (`gh workflow run site.yml -R statewalker/httpeers --ref main`).
 4. Check the result: `curl -sI https://httpeers.com/` answers `200`, and
    `curl -sI https://httpeers.org/x` answers `301` with `location: https://httpeers.com/x`.
 

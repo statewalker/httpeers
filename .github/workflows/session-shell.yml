@@ -25,6 +25,8 @@ jobs:
     uses: statewalker/statewalker-ci/.github/workflows/publish-site.yml@main
     with:
       domain: p.httpeers.net
+      # The bare name has no address, only the names below it (deploy/README.md).
+      check-host: publish-check.p.httpeers.net
       build: pnpm --filter @statewalker/httpeers-session-shell run build:site && pnpm --filter @statewalker/httpeers-session-shell run build:sw
       path: apps/session-shell/dist/site
     secrets: inherit

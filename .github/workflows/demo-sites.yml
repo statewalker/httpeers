@@ -14,6 +14,8 @@ on:
     paths:
       - "apps/demos/**"
       - "apps/llm-chat/**"
+      # The demos bundle its client.
+      - "apps/session-shell/src/**"
       - "packages/*/src/**"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
