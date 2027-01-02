@@ -1,0 +1,67 @@
+name: demo sites
+
+# The pages that used to be published by hand, each to a host of its own, with
+# statewalker/statewalker-ci's publish-site.yml: the demos (apps/demos; a scenario's guests have an
+# origin of their own, so one build goes to two hosts) and the LLM chat page (apps/llm-chat).
+#
+# Keys: the GitHub environment `site-publish`, named by the repository variable SITES_TARGETS.
+# A new host also needs the key to cover it: statewalker-root's tools/site-keys.mjs, with every
+# --domain this repository publishes (apps/demos/README.md, "To publish").
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/demos/**"
+      - "apps/llm-chat/**"
+      # The demos bundle its client.
+      - "apps/session-shell/src/**"
+      - "packages/*/src/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/demo-sites.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Only a commit that passes the shared CI is published.
+  ci:
+    uses: statewalker/statewalker-ci/.github/workflows/ci.yml@main
+
+  demos:
+    needs: ci
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { page: hub, host: hub }
+          - { page: images, host: images }
+          - { page: app, host: app }
+          - { page: proxy, host: proxy }
+          - { page: photo, host: photo }
+          - { page: photo, host: photo-guest }
+          - { page: album, host: album }
+          - { page: album, host: album-guest }
+    uses: statewalker/statewalker-ci/.github/workflows/publish-site.yml@main
+    with:
+      domain: ${{ matrix.host }}.httpeers.net
+      build: |
+        pnpm --filter "@statewalker/httpeers-demos^..." run --if-present build
+        pnpm --filter @statewalker/httpeers-demos run build:${{ matrix.page }}
+      path: apps/demos/dist/${{ matrix.page }}
+    secrets: inherit
+
+  llm-chat:
+    needs: ci
+    if: github.ref == 'refs/heads/main'
+    uses: statewalker/statewalker-ci/.github/workflows/publish-site.yml@main
+    with:
+      domain: llm-chat.httpeers.net
+      build: |
+        pnpm --filter "@statewalker/httpeers-llm-chat^..." run --if-present build
+        pnpm --filter @statewalker/httpeers-llm-chat run build
+      path: apps/llm-chat/dist
+    secrets: inherit

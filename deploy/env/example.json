@@ -75,7 +75,7 @@
           "to": "https://${main}/blog/2021-06-08/deterministic-hierarchical-finite-state-machine/"
         }
       ],
-      "to": "https://${main}/blog/"
+      "to": "https://${main}/blog{uri}"
     },
     {
       "from": ["dots.${main}"],

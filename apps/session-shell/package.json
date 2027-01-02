@@ -30,7 +30,6 @@
     "lint": "biome check src tests scripts",
     "lint:check": "biome check src tests scripts",
     "browser-test": "node scripts/browser-test.mjs",
-    "deploy": "node scripts/deploy.mjs",
     "live-check": "node scripts/live-check.mjs"
   },
   "dependencies": {

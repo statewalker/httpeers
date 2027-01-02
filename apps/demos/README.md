@@ -34,7 +34,7 @@ The technical pages are four origins that form one mesh:
 | `vite.<page>.config.ts`, `vite.shared.ts` | one Vite build per page |
 | `src/shared/` | the browser-tab hub runtime, search, the image gallery, the proxy upstream, `session-frame.ts`, `demo-spa.ts` |
 | `public/reset.html` | the per-origin reset page |
-| `scripts/` | `copy-assets.mjs` (run before every build), `deploy.mjs`, and the smokes |
+| `scripts/` | `copy-assets.mjs` (run before every build), and the smokes |
 
 ## How to run it
 
@@ -54,16 +54,14 @@ The technical pages are four origins that form one mesh:
    scenarios: a computer and a phone, then Anna, Ben and Carol, each in a browser
    profile of their own. `SCENARIO_SHOTS=<dir>` keeps a picture of every step.
 
-To publish, from `apps/demos`:
+To publish: merge to `main`, or run the `demo sites` workflow
+(`.github/workflows/demo-sites.yml`, which lists the hosts). Then
+`node scripts/live-smoke.mjs` runs `join-smoke` against the real domains.
 
-1. `pnpm run build`
-2. `node scripts/deploy.mjs --root <bucket-dir> --dry-run` — read it.
-3. `node scripts/deploy.mjs --root <bucket-dir>`
-4. `node scripts/live-smoke.mjs` — `join-smoke` against the real domains.
-
-`<bucket-dir>` holds one directory per domain (`hub.httpeers.net/`, …). It is
-typically an rclone FUSE mount of the sites bucket, so a write there is live at
-once.
+A new host goes into that workflow, and the publishing key must cover it: run
+statewalker-root's `tools/site-keys.mjs statewalker/httpeers` with a `--domain` for
+**every** host this repository publishes (its workflows list them), because the run
+replaces the key and what it may write.
 
 ## Why it is the way it is
 
@@ -97,8 +95,7 @@ link opens `photo-guest.` (`src/shared/scenario-link.ts`).
 ### A new domain is a new folder
 
 `*.httpeers.net` is served from the bucket by folder name, behind a wildcard DNS
-record and certificate. `deploy.mjs --create` makes the folders that are missing;
-without it, a missing one stops the deploy before anything is written.
+record and certificate.
 
 ### Pages read the relay address at runtime
 
@@ -177,14 +174,6 @@ tab. Nothing is re-encoded; a chosen picture reaches the mesh through the same
 picker a generated 123×45 PNG and assert that an image of exactly those
 dimensions decodes in the consumer's gallery.
 
-### The deploy script refuses more than it does
-
-A write to the bucket is live immediately, hence `--dry-run`, and hence the
-refusals: `deploy.mjs` creates a domain directory only with `--create`, never touches a domain outside its table (`img.` and
-`test.httpeers.net` share the bucket), and never deletes outside `assets/`. It
-does empty `assets/`, because those file names are content-hashed: a new bundle
-never overwrites the old one, it accumulates beside it.
-
 ## What will surprise you
 
 - **Pages bundle workspace packages from `dist/`.** The packages' `exports`
@@ -200,7 +189,7 @@ never overwrites the old one, it accumulates beside it.
   navigation is guaranteed to get the new worker.
 - **`session-smoke` tests whatever is deployed.** It runs on the real domains
   and needs the hub and app pages, and the session shell (published separately
-  by `apps/session-shell/scripts/deploy.mjs` to `p.httpeers.net`), published
+  by the `session shell` workflow to `p.httpeers.net`), published
   from the build you mean to test.
 - **The QR camera button is hidden on an insecure origin**, where the browser
   has no camera API. The picture button stays.
@@ -218,4 +207,3 @@ never overwrites the old one, it accumulates beside it.
 | `join-smoke` | the four technical pages, built, on four local ports, live relay |
 | `live-smoke` | the same against the real domains |
 | `session-smoke` | hub + app on the real domains: a mesh app in two session origins, Chromium and Firefox |
-| `deploy` | `scripts/deploy.mjs` (pass `--root <bucket-dir>` and `--dry-run` when running it directly) |

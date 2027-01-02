@@ -6,7 +6,8 @@
     "httpeersOrg": "httpeers.org",
     "cellb": "cellb.dev",
     "main": "statewalker.com",
-    "mainOrg": "statewalker.org"
+    "mainOrg": "statewalker.org",
+    "mainNet": "statewalker.net"
   },
   "acmeEmail": "admin@${mesh}",
   "services": {
@@ -39,7 +40,10 @@
       "to": "https://${httpeers}{uri}"
     },
     { "from": ["vcs.${mainOrg}"], "to": "https://vcs.${main}{uri}" },
-    { "from": ["www.${main}"], "to": "https://${main}{uri}" },
+    {
+      "from": ["www.${main}", "${mainNet}", "www.${mainNet}"],
+      "to": "https://${main}{uri}"
+    },
     {
       "from": ["blog.${main}"],
       "paths": [
@@ -52,7 +56,7 @@
           "to": "https://${main}/blog/2021-06-08/deterministic-hierarchical-finite-state-machine/"
         }
       ],
-      "to": "https://${main}/blog/"
+      "to": "https://${main}/blog{uri}"
     },
     {
       "from": ["dots.${main}"],
@@ -74,7 +78,8 @@
     { "name": "${httpeers}", "dns": "gandi", "ttl": 3600 },
     { "name": "${httpeersOrg}", "dns": "gandi", "ttl": 3600 },
     { "name": "${main}", "dns": "cloudflare", "ttl": 1 },
-    { "name": "${mainOrg}", "dns": "gandi", "ttl": 3600 }
+    { "name": "${mainOrg}", "dns": "gandi", "ttl": 3600 },
+    { "name": "${mainNet}", "dns": "cloudflare", "ttl": 1 }
   ],
   "repositories": [
     "https://github.com/statewalker/statewalker-shared",
