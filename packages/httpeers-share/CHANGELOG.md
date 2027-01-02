@@ -1,5 +1,20 @@
 # @statewalker/httpeers-share
 
+## 0.11.0
+
+### Minor Changes
+
+- Release of the changes since the last published version:
+  
+  - @statewalker/httpeers-member crosses a breaking line
+
+### Patch Changes
+
+- Updated dependencies [0654bdf]
+- Updated dependencies [df59cc3]
+  - @statewalker/httpeers-member@0.10.0
+  - @statewalker/httpeers-hub@0.2.1
+
 ## 0.10.2
 
 ### Patch Changes

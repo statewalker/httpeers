@@ -1,5 +1,34 @@
 # @statewalker/httpeers-member
 
+## 0.10.0
+
+### Minor Changes
+
+- 0654bdf: Invitation links can carry the invitation in the fragment (`joinUrl(page, blob, { in: "fragment" })`),
+  which the page's server never receives. A session, the paste field and the QR scanners read it from the
+  fragment or the query (`readJoinInputFromPage`); `joinUrl` still writes the query unless asked.
+  
+  A failed join says what to do next: the inviter's page could not be reached, or the invitation was used,
+  expired, unknown or damaged. The original error is in the phase's new `detail`, which the join widget
+  shows under "Technical details". A failed join can be tried again, with the same invitation: `reconnect()`
+  does it, and the widget's button reads "Try again".
+
+### Patch Changes
+
+- df59cc3: Removing a member, or changing its roles, now reaches every other member's view of the mesh. The hub
+  moved the mesh version only when somebody joined, so the others kept listing a member that was gone.
+  A removed member's advertisements are withdrawn with it. `HubEndpoints` has the member list as `members`;
+  change it through that one.
+  
+  A hub in a browser tab (`startBrowserHub`) marks a member offline once its heartbeats stop, as the Node
+  hub does. It never did, so a member that had closed its page stayed `online`.
+- Updated dependencies
+- Updated dependencies [df59cc3]
+- Updated dependencies [2a83ddf]
+  - @statewalker/httpeers-libp2p@0.8.2
+  - @statewalker/httpeers-hub@0.2.1
+  - @statewalker/httpeers-access@0.2.1
+
 ## 0.9.2
 
 ### Patch Changes
